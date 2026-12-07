@@ -556,13 +556,18 @@ async function ncStart(rid){
   const lines=expandLines(ing.split('\n').map(x=>x.trim()).filter(Boolean),0).filter(x=>!/:\s*$/.test(x)&&/[a-z]/i.test(x));
   const prev=rv?(src.nutSel||[]):fnsel||((edit&&edit!=='new'&&RC[edit]&&RC[edit].nutSel)||[]);
   const ok=sel=>sel&&(sel[0]==='m'?!!DI[sel.slice(2)]:!!(FDB&&FDB[+sel.slice(2)]));
-  nc={off,rv,serv:(rv?+src.servings:(fv&&+fv.servings))||4,rows:lines.map(l=>{const row={line:l,p:parseIng(l),auto:true};ncAuto(row);const o=prev.find(x=>x.l===l);if(o&&ok(o.s)){row.sel=o.s;row.amt=o.a;row.auto=false}return row}),addFor:null,addName:''};
+  const pn=rv?src.nut:(fnut||(edit&&edit!=='new'&&RC[edit]&&RC[edit].nut));
+  nc={off,rv,wt:pn&&pn.wtm?pn.wt:null,serv:(rv?+src.servings:(fv&&+fv.servings))||4,rows:lines.map(l=>{const row={line:l,p:parseIng(l),auto:true};ncAuto(row);const o=prev.find(x=>x.l===l);if(o&&ok(o.s)){row.sel=o.s;row.amt=o.a;row.auto=false}return row}),addFor:null,addName:''};
 }
+// grams for a row: lookup foods are per gram; saved foods only when measured in g or ml
+function ncGrams(row){const a=+row.amt;if(!row.sel||!(a>0))return null;if(row.sel[0]==='u')return a;const f=DI[row.sel.slice(2)],u=f&&String(f.unit||'').toLowerCase().trim();return u==='g'||u==='ml'?a:null}
+function ncWt(){let g=0,skip=0;nc.rows.forEach(r=>{const x=ncGrams(r);if(x==null)skip++;else g+=x});const man=nc.wt!=null&&String(nc.wt).trim()!==''&&+nc.wt>0;return {auto:Math.round(g),skip,man,tot:man?+nc.wt:Math.round(g)}}
 function ncTot(){const t={k:0,c:0,f:0,p:0};let miss=0;nc.rows.forEach(r=>{const v=ncVal(r);if(!v){miss++;return}t.k+=v.k;t.c+=v.c;t.f+=v.f;t.p+=v.p});return {t,miss}}
 const ncMac=v=>`${rn(v.k)} kcal · Carbs ${r1(v.c)} g · Fat ${r1(v.f)} g · Protein ${r1(v.p)} g`;
 function ncTotHtml(){
   const {t,miss}=ncTot(),sv=+nc.serv||1,ps={k:t.k/sv,c:t.c/sv,f:t.f/sv,p:t.p/sv};
   return `<div class="m" style="font-size:12px">Whole recipe</div><div>${ncMac(t)}</div><div class="m" style="font-size:12px;margin-top:6px">Per serving (${esc(nc.serv)})</div><div style="font-weight:600">${ncMac(ps)}</div>`+
+    (()=>{const w=ncWt();return w.tot>0?`<div class="m" style="font-size:12px;margin-top:6px">Weight per serving</div><div style="font-weight:600">${rn(w.tot/sv)} g</div><div class="m" style="font-size:12px;margin-top:2px">${w.man?`Using the weight you entered. The ingredients add up to ${w.auto} g.`:`The ingredients add up to ${w.auto} g${w.skip?` (${w.skip} not counted because they aren’t measured in grams)`:''}. If you weigh the cooked dish, enter that above instead.`}</div>`:''})()+
     (miss?`<p class="m" style="color:var(--ac);margin:8px 0 0">${miss} ingredient${miss===1?' still needs':'s still need'} a food or an amount.</p>`:'');
 }
 function ncRowMac(row){const v=ncVal(row);return v?ncMac(v):(row.sel?'<span style="color:var(--ac)">Enter the amount</span>':'')}
@@ -583,7 +588,7 @@ function ncV(){
   const {miss}=ncTot();
   return `<button class="b" data-a="ncback">← Back to recipe</button><h2 style="margin:12px 0 4px">Calculate nutrition</h2><p class="m">Each ingredient is matched to your saved foods first, then the lookup list. Check the food and amount for each one.${nc.off?' The lookup list couldn’t be loaded, so only your saved foods are used.':''}</p>`+
     (nc.rows.length?rows:'<p class="m">Add some ingredients to the recipe first.</p>')+
-    `<div class="card" style="margin-top:14px"><div style="display:flex;gap:8px;align-items:center;margin-bottom:8px"><span class="m">Servings</span><input id="ncsv" data-nc="v" type="number" min="1" inputmode="decimal" value="${esc(nc.serv)}" style="flex:1;margin:0"></div><div id="nctot">${ncTotHtml()}</div></div>`+
+    `<div class="card" style="margin-top:14px"><div style="display:flex;gap:8px;align-items:center;margin-bottom:8px"><span class="m">Servings</span><input id="ncsv" data-nc="v" type="number" min="1" inputmode="decimal" value="${esc(nc.serv)}" style="flex:1;margin:0"></div><div style="display:flex;gap:8px;align-items:center;margin-bottom:8px"><span class="m" style="white-space:nowrap">Total weight</span><input id="ncwt" data-nc="w" type="number" min="0" inputmode="decimal" value="${esc(nc.wt==null?'':nc.wt)}" placeholder="${ncWt().auto||''}" style="flex:1;min-width:0;margin:0"><span class="m">g</span></div><div id="nctot">${ncTotHtml()}</div></div>`+
     `<button class="b p" data-a="ncsave" id="ncsb"${miss||!nc.rows.length?' disabled style="opacity:.5"':''}>${nc.rv?'Save nutrition':'Use this nutrition'}</button>`;
 }
 function ncSrch(i){const row=nc.rows[i];return row.sq!=null?`<div style="display:flex;gap:6px;align-items:center;margin-top:8px"><input data-nc="q" data-id="${i}" id="ncq${i}" value="${esc(row.sq)}" placeholder="Search foods" style="flex:1;min-width:0;margin:0"><button class="b" style="margin:0" data-a="ncsx" data-id="${i}">Close</button></div><div id="ncr${i}">${ncSearchHtml(i)}</div>`:''}
@@ -598,10 +603,11 @@ function ncSearchHtml(i){
 }
 function ncLive(){const t=$('#nctot');if(t)t.innerHTML=ncTotHtml();const b=$('#ncsb');if(b){const {miss}=ncTot(),off=!!miss||!nc.rows.length;b.disabled=off;b.style.opacity=off?'.5':''}}
 document.addEventListener('input',e=>{
-  const t=e.target,k=t.dataset&&t.dataset.nc;if(!nc||!k)return;
+  const t=e.target,k=t.dataset&&t.dataset.nc;if(t.id==='afpt'&&afo){afo.port=t.value;afLive();return}if(!nc||!k)return;
   if(k==='q'){const i=+t.dataset.id;nc.rows[i].sq=t.value;const r=$('#ncr'+i);if(r)r.innerHTML=ncSearchHtml(i);return}
   if(k==='a'){const i=+t.dataset.id;nc.rows[i].amt=t.value;const m=$('#ncm'+i);if(m)m.innerHTML=ncRowMac(nc.rows[i]);ncLive()}
   else if(k==='v'){nc.serv=t.value;ncLive()}
+  else if(k==='w'){nc.wt=t.value;ncLive()}
 });
 document.addEventListener('change',e=>{
   const t=e.target;if(!nc||!t.dataset||t.dataset.nc!=='s')return;
@@ -708,9 +714,10 @@ function addVn(){
     if(a.lk)h=h.replace('<button class="b p" data-a="afadd"',`<div style="display:flex;align-items:center;gap:8px;margin-top:10px"><span class="m" style="white-space:nowrap">Amount</span><input id="afg" type="number" inputmode="decimal" min="0" value="${esc(a.lk.g)}" style="flex:1;min-width:0;margin:0"><span class="m">g</span></div><div class="m" style="font-size:12px">Change the amount and the numbers above update.</div><button class="b p" data-a="afadd"`);
     if(rec.length)h+='<div class="m" style="margin:14px 0 4px">Recent</div>'+rec.map(e=>`<div class="card rc" data-a="afrec" data-id="${e.id}"><b>${esc(e.name)}</b><div class="m" style="font-size:12px">${rn(e.kcal)} kcal</div></div>`).join('');
   }else if(a.mode==='recipe'){
-    const r=RC[a.rid],port=qty(String(a.port))||0;
+    const r=RC[a.rid],port=afPort(r);
     h+=`<span class="srch"><input id="afq" placeholder="Search recipes" value="${esc(a.q||'')}"><button type="button" class="sx" data-a="sclr" aria-label="Clear search"><svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></span>`;
-    if(r){const n=r.nut;h+=`<div class="card">${tick('afadd')}<b>${esc(r.title)}</b><div class="m" style="margin-top:6px">Servings eaten (e.g. 1 or 1/2)</div><input id="afpt" value="${esc(a.port)}">${n?`<div class="m">${rn((+n.calories||0)*port)} kcal · Carbs ${rn((+n.carbs_g||0)*port)} g · Fat ${rn((+n.fat_g||0)*port)} g · Protein ${rn((+n.protein_g||0)*port)} g</div>`:'<div class="m">No nutrition saved for this recipe.</div>'}</div>`}
+    if(r){const n=r.nut,pg=n&&+n.g>0?+n.g:0,gm=pg&&a.ru==='g',amt=qty(String(a.port))||0;
+      h+=`<div class="card">${tick('afadd')}<b>${esc(r.title)}</b>`+(pg?`<div class="m" style="margin-top:6px">${gm?'Amount eaten':'Servings eaten (e.g. 1 or 1/2)'} · 1 serving is ${rn(pg)} g</div><div style="display:flex;gap:8px;align-items:center;clear:both"><input id="afpt" inputmode="decimal" value="${esc(a.port)}" style="flex:1;margin:4px 0"><button class="b${gm?'':' p'}" style="margin:0" data-a="afru" data-id="srv">Servings</button><button class="b${gm?' p':''}" style="margin:0" data-a="afru" data-id="g">1 g</button></div><div class="m" id="afeq" style="margin-top:6px">= ${gm?Math.round(amt/pg*100)/100+(Math.round(amt/pg*100)/100===1?' serving':' servings'):rn(amt*pg)+' g'}</div>`:`<div class="m" style="margin-top:6px">Servings eaten (e.g. 1 or 1/2)</div><input id="afpt" value="${esc(a.port)}">`);h+=`${n?`<div class="m" id="afnu">${rn((+n.calories||0)*port)} kcal · Carbs ${rn((+n.carbs_g||0)*port)} g · Fat ${rn((+n.fat_g||0)*port)} g · Protein ${rn((+n.protein_g||0)*port)} g</div>`:'<div class="m">No nutrition saved for this recipe.</div>'}</div>`}
     h+=errp+`<div id="afl">${afList()}</div>`;
   }else if(a.mode==='foods'){
     h+=`<div style="display:flex;gap:8px;align-items:center"><span class="srch" style="flex:1"><input id="afq" placeholder="Search foods" value="${esc(a.q||'')}"><button type="button" class="sx" data-a="sclr" aria-label="Clear search"><svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></span><button class="b" data-a="fnew" style="margin:4px 0 8px;white-space:nowrap">+ New food</button></div>`;
@@ -733,6 +740,11 @@ function diaryV(){
 }
 function recentFoods(){const seen=new Set(),out=[];for(const e of Object.entries(DI).filter(([i,e])=>e.k==='e'&&!e.rid).map(([i,e])=>Object.assign({id:i},e)).sort((a,b)=>(b.t||0)-(a.t||0))){const k=(e.name||'').toLowerCase();if(seen.has(k))continue;seen.add(k);out.push(e);if(out.length>=8)break}return out}
 function afList(){const q=(afo.q||'').toLowerCase();return rcs().filter(r=>(r.title||'').toLowerCase().includes(q)).map(r=>`<div class="card rc${afo.rid===r.id?' pickd':''}" data-a="afpick" data-id="${r.id}"><b>${esc(r.title)}</b><div class="m">${r.nut?rn(r.nut.calories)+' kcal per serving':'No nutrition saved'}</div></div>`).join('')||'<p class="m">No recipes found.</p>'}
+// servings eaten, whether typed as servings or grams
+function afPort(r){const v=qty(String(afo.port))||0,g=r&&r.nut&&+r.nut.g>0?+r.nut.g:0;return afo.ru==='g'&&g?v/g:v}
+function afLive(){const r=afo&&RC[afo.rid];if(!r)return;const n=r.nut,pg=n&&+n.g>0?+n.g:0,port=afPort(r),v=qty(String(afo.port))||0;
+  const q=$('#afeq');if(q&&pg){const sv=Math.round(v/pg*100)/100;q.textContent='= '+(afo.ru==='g'?sv+(sv===1?' serving':' servings'):rn(v*pg)+' g')}
+  const u=$('#afnu');if(u&&n)u.textContent=`${rn((+n.calories||0)*port)} kcal · Carbs ${rn((+n.carbs_g||0)*port)} g · Fat ${rn((+n.fat_g||0)*port)} g · Protein ${rn((+n.protein_g||0)*port)} g`}
 function snapAf(){
   if(!afo)return;const g=id=>{const e=$(id);return e?e.value:null};
   const n=g('#afn');if(n!==null){afo.name=n;afo.kcal=g('#afk');afo.c=g('#afc');afo.f=g('#aff');afo.p=g('#afp')}
@@ -813,7 +825,7 @@ function pickV(){
 function detail(){
   const r=Object.assign({},RC[vw],{wk:Object.values(PL).some(p=>p.rid===vw)});
   return `<button class="b" data-a="back">← Back</button><button class="b ${r.wk?'p':''}" data-a="wk" data-id="${vw}">Log meal</button><button class="b" data-a="edit" data-id="${vw}">Edit</button><button class="b p" data-a="toshop" data-id="${vw}">Add to shopping list</button>
-  <h2 style="margin:14px 0 2px">${esc(r.title)}</h2><div class="m">Serves ${esc(Math.round((+r.servings||1)*mult*100)/100)}${mult!==1?' (×'+(+mult.toFixed(2))+')':''}</div><div style="margin:10px 0 0">${[[0.125,'⅛×'],[0.25,'¼×'],[1/3,'⅓×'],[0.5,'½×'],[1,'1×'],[2,'2×']].map(([v,l])=>`<button class="b ${mult===v?'p':''}" data-a="mset" data-id="${v}">${l}</button>`).join('')}<input class="n" type="number" step="any" min="0.1" value="${+mult.toFixed(3)}" data-a="mult" style="width:80px"></div>${r.nut?`<div class="card" style="margin:10px 0 0;padding:6px 12px"><div style="display:flex;align-items:center;margin:0 0 2px"><div class="m" style="font-size:11px;margin:0;line-height:1.2;flex:1">Nutrition per serving</div><button data-a="ncgo" data-id="${vw}" style="background:none;border:0;padding:0;margin:0;font:inherit;font-size:11px;color:var(--ac);cursor:pointer">Recalculate</button></div><div style="display:flex;gap:8px;text-align:center">${[[rn(r.nut.calories),'kcal'],[rn(r.nut.carbs_g)+' g','Carbs'],[rn(r.nut.fat_g)+' g','Fat'],[rn(r.nut.protein_g)+' g','Protein']].map(([v,l])=>`<div style="flex:1;min-width:0;line-height:1.15"><div style="font-size:14px;font-weight:600">${v}</div><div class="m" style="font-size:11px;margin:0">${l}</div></div>`).join('')}</div></div>`:`<button class="b" style="margin:10px 0 0" data-a="ncgo" data-id="${vw}">Calculate nutrition</button>`}
+  <h2 style="margin:14px 0 2px">${esc(r.title)}</h2><div class="m">Serves ${esc(Math.round((+r.servings||1)*mult*100)/100)}${mult!==1?' (×'+(+mult.toFixed(2))+')':''}</div><div style="margin:10px 0 0">${[[0.125,'⅛×'],[0.25,'¼×'],[1/3,'⅓×'],[0.5,'½×'],[1,'1×'],[2,'2×']].map(([v,l])=>`<button class="b ${mult===v?'p':''}" data-a="mset" data-id="${v}">${l}</button>`).join('')}<input class="n" type="number" step="any" min="0.1" value="${+mult.toFixed(3)}" data-a="mult" style="width:80px"></div>${r.nut?`<div class="card" style="margin:10px 0 0;padding:6px 12px"><div style="display:flex;align-items:center;margin:0 0 2px"><div class="m" style="font-size:11px;margin:0;line-height:1.2;flex:1">Nutrition per serving${r.nut.g?' · '+rn(r.nut.g)+' g':''}</div><button data-a="ncgo" data-id="${vw}" style="background:none;border:0;padding:0;margin:0;font:inherit;font-size:11px;color:var(--ac);cursor:pointer">Recalculate</button></div><div style="display:flex;gap:8px;text-align:center">${[[rn(r.nut.calories),'kcal'],[rn(r.nut.carbs_g)+' g','Carbs'],[rn(r.nut.fat_g)+' g','Fat'],[rn(r.nut.protein_g)+' g','Protein']].map(([v,l])=>`<div style="flex:1;min-width:0;line-height:1.15"><div style="font-size:14px;font-weight:600">${v}</div><div class="m" style="font-size:11px;margin:0">${l}</div></div>`).join('')}</div></div>`:`<button class="b" style="margin:10px 0 0" data-a="ncgo" data-id="${vw}">Calculate nutrition</button>`}
   <div class="cols"><div class="card" style="margin-top:12px;font-size:18px"><b style="color:var(--ac)">Ingredients</b><pre>${lk(heads(mult===1?r.ing:(r.ing||'').split('\n').map(l=>l.trim()?scaled(l.trim(),mult):'').join('\n')))}</pre></div>
   <div class="card" style="font-size:18px"><b style="color:var(--ac)">Instructions</b><pre>${lk(timeify(r.method))}</pre></div></div>${r.src?`<p class="m" style="margin:6px 2px 0;overflow-wrap:anywhere">Source: ${/^https?:\/\/\S+$/i.test(r.src.trim())?`<a href="${esc(r.src.trim())}" target="_blank" rel="noopener" style="color:var(--ac)">${esc(r.src.trim().replace(/^https?:\/\/(www\.)?/i,''))}</a>`:esc(r.src)}</p>`:''}`;
 }
@@ -921,7 +933,7 @@ function form(){
   ${h('Ingredients')}<p class="m" style="margin:0">One per line. End a line with a colon, like “Sauce:”, to make a bold heading.</p><div class="lkw"><textarea id="f3" placeholder="2 cups flour">${esc(r.ing)}</textarea><button class="pl lkb" data-a="lkadd" data-id="ing" aria-label="Add a recipe as an ingredient"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button></div>
   ${h('Instructions')}<p class="m" style="margin:0">Headings with a colon work here too.</p><div class="lkw"><textarea id="f4" placeholder="Method">${esc(r.method)}</textarea><button class="pl lkb" data-a="lkadd" data-id="method" aria-label="Link a recipe"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button></div>
   ${h('Source')}<input id="f5" placeholder="Website or book (optional)" value="${esc(r.src)}">
-  ${h('Nutrition')}${(()=>{const n=fnut||r0.nut;return n?`<p class="m" style="margin:0">${rn(n.calories)} kcal · Carbs ${rn(n.carbs_g)} g · Fat ${rn(n.fat_g)} g · Protein ${rn(n.protein_g)} g per serving${fnut?' (calculated, saved when you tap Save)':''}</p>`:'<p class="m" style="margin:0">No nutrition saved yet.</p>'})()}<button class="b" data-a="ncgo">Calculate nutrition</button><br>
+  ${h('Nutrition')}${(()=>{const n=fnut||r0.nut;return n?`<p class="m" style="margin:0">${rn(n.calories)} kcal · Carbs ${rn(n.carbs_g)} g · Fat ${rn(n.fat_g)} g · Protein ${rn(n.protein_g)} g per serving${n.g?' ('+rn(n.g)+' g)':''}${fnut?' (calculated, saved when you tap Save)':''}</p>`:'<p class="m" style="margin:0">No nutrition saved yet.</p>'})()}<button class="b" data-a="ncgo">Calculate nutrition</button><br>
   <button class="b p" data-a="sv">Save</button><button class="b" data-a="cx">Cancel</button>
   ${edit!=='new'?'<button class="b" data-a="del">Delete</button>':''}</div>`;
 }
@@ -1105,7 +1117,8 @@ document.addEventListener('click',async e=>{
   else if(a==='dadd'){afo={meal:id,mode:'foods',name:'',kcal:'',c:'',f:'',p:'',q:'',rid:null,port:'1',err:'',busy:false,from:b.dataset.from||null};dview='add'}
   else if(a==='afback'){const f=afo&&afo.from;afo=null;dview=f||null}
   else if(a==='afmode'){snapAf();afo.mode=id;if(FL.c==='q')FL.st=null}
-  else if(a==='afpick'){snapAf();afo.rid=id;afo.port='1';toTop()}
+  else if(a==='afpick'){snapAf();afo.rid=id;afo.port='1';afo.ru='srv';toTop()}
+  else if(a==='afru'){snapAf();const r=RC[afo.rid],g=r&&r.nut&&+r.nut.g;if(g&&id!==(afo.ru||'srv')){const v=qty(String(afo.port))||0;afo.port=String(id==='g'?Math.round(v*g):Math.round(v/g*100)/100);afo.ru=id}}
   else if(a==='afrec'){snapAf();const e=DI[id];if(e){afo.name=e.name;afo.kcal=rn(e.kcal);afo.c=rn(e.c);afo.f=rn(e.f);afo.p=rn(e.p);toTop()}}
   else if(a==='afadd'){
     snapAf();let e=null;afo.err='';
@@ -1113,9 +1126,9 @@ document.addEventListener('click',async e=>{
       const r=RC[afo.rid];
       if(!r)afo.err='Choose a recipe first.';
       else{
-        const port=qty(String(afo.port))||1;let n=r.nut;
+        const port=afPort(r)||1,gm=afo.ru==='g'&&r.nut&&+r.nut.g>0;let n=r.nut;
         if(!n)afo.err='This recipe has no nutrition saved. Use Quick add and type the numbers in.';
-        if(n)e={name:r.title,qty:port+(port===1?' serving':' servings'),kcal:(+n.calories||0)*port,c:(+n.carbs_g||0)*port,f:(+n.fat_g||0)*port,p:(+n.protein_g||0)*port,rid:afo.rid};
+        if(n)e={name:r.title,qty:gm?(qty(String(afo.port))||0)+' g':port+(port===1?' serving':' servings'),kcal:(+n.calories||0)*port,c:(+n.carbs_g||0)*port,f:(+n.fat_g||0)*port,p:(+n.protein_g||0)*port,rid:afo.rid};
       }
     }else{
       if(!afo.name.trim())afo.err='Add a name first.';
@@ -1233,7 +1246,7 @@ document.addEventListener('click',async e=>{
   else if(a==='ncpk'){const row=nc.rows[+id],v=b.dataset.v;row.sel=v;row.auto=false;row.sq=null;
     if(v[0]==='u'){const x=+v.slice(2);row.us=[x].concat((row.us||[]).filter(y=>y!==x))}else{const x=v.slice(2);if(!(row.my||[]).includes(x))row.my=[x].concat(row.my||[])}
     row.amt=ncDef(row.p,row.sel)}
-  else if(a==='ncsave'){const {t,miss}=ncTot();if(!miss){const sv=+nc.serv||1;fnut={calories:r1(t.k/sv),carbs_g:r1(t.c/sv),fat_g:r1(t.f/sv),protein_g:r1(t.p/sv)};fnsel=nc.rows.map(r=>({l:r.line,s:r.sel,a:r.amt==null?'':String(r.amt)}));
+  else if(a==='ncsave'){const {t,miss}=ncTot();if(!miss){const sv=+nc.serv||1;fnut={calories:r1(t.k/sv),carbs_g:r1(t.c/sv),fat_g:r1(t.f/sv),protein_g:r1(t.p/sv)};const w=ncWt();if(w.tot>0){fnut.g=r1(w.tot/sv);fnut.wt=w.tot;fnut.wtm=w.man}fnsel=nc.rows.map(r=>({l:r.line,s:r.sel,a:r.amt==null?'':String(r.amt)}));
     if(nc.rv){const u={nut:fnut,nutSel:fnsel},r=RC[nc.rv],ns=+nc.serv||1;if(r&&ns!==+r.servings){u.servings=ns;u.want=ns}db.doc('recipes/'+nc.rv).update(u);fnut=null;fnsel=null;nc=null;window.scrollTo(0,0)}
     else{if(fv)fv.servings=nc.serv;nc=null}}}
   else if(a==='cx'){edit=null;draft=null;impm=null;resetForm()}
