@@ -1158,9 +1158,18 @@ function fit(){
   sr.style.maxHeight=Math.max(120,vh-(kb?0:nv.offsetHeight)-bar.offsetHeight-60)+'px';
   sc.style.transform=(kb&&top>0)?'translateY('+top+'px)':'';
   if(window.scrollY)window.scrollTo(0,0);
+  // Typing in the page (e.g. Edit recipe): add room at the bottom so the last fields can scroll above the keyboard.
+  const mn=document.querySelector('main'),inSc=!!(ae&&sc&&sc.contains(ae)&&/INPUT|TEXTAREA|SELECT/.test(ae.tagName)),kbh=Math.max(0,h-vh);
+  if(mn)mn.style.paddingBottom=(inSc&&kbh>100)?'calc(230px + '+kbh+'px)':'';
   const md=$('#md');if(md){const o=vv?vv.offsetTop:0;md.style.top='calc(env(safe-area-inset-top,0px) + '+o+'px)';md.style.bottom='auto';md.style.height='calc('+vh+'px - env(safe-area-inset-top,0px))'}
 }
 // When typing in a popup, scroll its card so the box being typed in sits in view above the keyboard.
+function scReveal(){
+  const ae=document.activeElement,sc=$('#sc'),vv=window.visualViewport;if(!ae||!sc||!vv||!sc.contains(ae)||!/INPUT|TEXTAREA|SELECT/.test(ae.tagName))return;
+  if(window.innerHeight-vv.height<100)return;
+  const er=ae.getBoundingClientRect(),top=vv.offsetTop,bot=top+vv.height;
+  if(er.bottom>bot-16||er.top<top+16)sc.scrollTop+=er.top-(top+Math.max(16,(vv.height-Math.min(er.height,vv.height*.6))/3));
+}
 function mdReveal(){
   const ae=document.activeElement,md=$('#md');if(!ae||!md||!md.contains(ae)||!/INPUT|TEXTAREA|SELECT/.test(ae.tagName))return;
   const card=ae.closest('.card');if(!card)return;
@@ -1201,7 +1210,7 @@ function panel(){
   if(on){const lh=list();sr.innerHTML=/No recipes yet/.test(lh)?'<p class="m">No matching recipes.</p>':lh;fit()}
 }
 if(window.visualViewport){visualViewport.addEventListener('resize',fit);visualViewport.addEventListener('scroll',fit)}
-document.addEventListener('focusin',()=>{setTimeout(fit,50);setTimeout(()=>{fit();mdReveal()},300);setTimeout(mdReveal,600)});
+document.addEventListener('focusin',()=>{setTimeout(fit,50);setTimeout(()=>{fit();mdReveal();scReveal()},300);setTimeout(()=>{fit();mdReveal();scReveal()},600)});
 document.addEventListener('focusout',()=>setTimeout(fit,50));
 window.addEventListener('scroll',fit);
 let sw=null,swT=0;
