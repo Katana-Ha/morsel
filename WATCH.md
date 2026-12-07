@@ -1,0 +1,105 @@
+# Morsel on Apple Watch
+
+Two shortcuts made in Apple's **Shortcuts** app on your iPhone. They sync to your Apple Watch.
+
+- **Morsel calories** shows today's calories, what's left, and carbs, fat and protein.
+- **Morsel shopping** lets you choose a shopping list, then tick off one or more items.
+
+Both read the summaries Morsel keeps up to date. Morsel updates them whenever it's open and something changes. If you log food on another device, open Morsel there once and the watch will show it.
+
+## 1. Get your access code
+
+In Morsel, go to **More → Apple Watch → Copy access code**.
+
+The code lets the shortcuts read and change your Morsel data. Only paste it into Shortcuts on your own iPhone, and don't share it.
+
+## 2. Shortcut: Morsel calories
+
+In Shortcuts, tap **+** and name the shortcut **Morsel calories**. Add these actions in order. Search for each action by the name in bold.
+
+1. **Text**: paste your access code.
+2. **Get Contents of URL**
+   - URL: `https://securetoken.googleapis.com/v1/token?key=AIzaSyAL8q6zsXIHjBFjcCW4Tg2YIIWYtMapOKw`
+   - Tap the arrow to show more options.
+   - Method: **POST**.
+   - Request Body: **Form**.
+   - Add two **Text** fields:
+     - `grant_type` = `refresh_token`
+     - `refresh_token` = the **Text** variable from step 1.
+3. **Get Dictionary Value**: Get **Value** for `id_token` in **Contents of URL**.
+4. **Set Variable**: name it `Token`.
+5. **Get Dictionary Value**: Get **Value** for `user_id` in **Contents of URL** from step 2. Long-press the input to pick the step 2 result.
+6. **Set Variable**: name it `Uid`.
+7. **Get Contents of URL**
+   - URL: `https://firestore.googleapis.com/v1/projects/recipefoodlogginggroceriesapp/databases/(default)/documents/data/users/`, then the **Uid** variable, then `/watch`.
+   - Method: **GET**.
+   - Add a header:
+     - Key: `Authorization`
+     - Value: `Bearer `, with a space after it, then the **Token** variable.
+8. **Set Variable**: name it `Today`.
+9. **Get Dictionary Value**: Get **Value** for `fields.date.stringValue` in **Today**.
+10. **Set Variable**: name it `Day`.
+11. **Format Date**
+    - Date: **Current Date**.
+    - Date Format: **Custom**.
+    - Format string: `yyyy-MM-dd`.
+12. **If** **Day** **is** **Formatted Date**:
+    - **Get Dictionary Value**: Get **Value** for `fields.text.stringValue` in **Today**. Set Variable `Line1`.
+    - **Get Dictionary Value**: Get **Value** for `fields.left.stringValue` in **Today**. Set Variable `Line2`.
+    - **Get Dictionary Value**: Get **Value** for `fields.macros.stringValue` in **Today**. Set Variable `Line3`.
+    - **Show Result**: **Line1**, a new line, **Line2**, a new line, **Line3**.
+13. **Otherwise**:
+    - **Show Result**: `Nothing logged today`.
+14. **End If**.
+
+Tap the **ⓘ** button at the bottom, or the shortcut name at the top, and turn on **Show on Apple Watch**.
+
+## 3. Shortcut: Morsel shopping
+
+Make a new shortcut named **Morsel shopping**.
+
+1. Add steps 1 to 4 from **Morsel calories**: the access code **Text**, **Get Contents of URL** for the token, **Get Dictionary Value** for `id_token`, and **Set Variable** `Token`. You can copy them across.
+2. **Get Contents of URL**
+   - URL: `https://firestore.googleapis.com/v1/projects/recipefoodlogginggroceriesapp/databases/(default)/documents/settings/watchshop`
+   - Method: **GET**.
+   - Header: `Authorization` = `Bearer ` and the **Token** variable, as before.
+3. **Get Dictionary Value**: Get **Value** for `fields.lists.mapValue.fields` in **Contents of URL**.
+4. **Set Variable**: name it `Lists`.
+5. **Get Dictionary Value**: Get **All Keys** in **Lists**.
+6. **Choose from List**: prompt `Which list?`.
+7. **Get Dictionary Value**: Get **Value** for **Chosen Item** in **Lists**.
+8. **Get Dictionary Value**: Get **Value** for `mapValue.fields` in **Dictionary Value**.
+9. **Set Variable**: name it `Items`.
+10. **Get Dictionary Value**: Get **All Keys** in **Items**.
+11. **Choose from List**
+    - Prompt: `Tick off`.
+    - Turn on **Select Multiple**.
+12. **Repeat with Each** item in **Chosen Item**:
+    - **Get Dictionary Value**: Get **Value** for **Repeat Item** in **Items**.
+    - **Get Dictionary Value**: Get **Value** for `stringValue` in **Dictionary Value**.
+    - **Set Variable**: name it `ID`.
+    - **Get Contents of URL**
+      - URL: `https://firestore.googleapis.com/v1/projects/recipefoodlogginggroceriesapp/databases/(default)/documents/checks/`, then the **ID** variable.
+      - Method: **PATCH**.
+      - Header: `Authorization` = `Bearer ` and the **Token** variable.
+      - Request Body: **JSON**.
+        - Add a field of type **Dictionary** with key `fields`.
+        - Inside it, add a **Dictionary** with key `on`, and inside that a **Boolean** with key `booleanValue` set to **True**.
+        - Inside `fields`, also add a **Dictionary** with key `w`, and inside that a **Boolean** with key `booleanValue` set to **True**.
+13. **End Repeat**.
+14. **Show Result**: `Ticked`.
+
+Turn on **Show on Apple Watch** for this shortcut too.
+
+## 4. Put them on the watch face
+
+- On the watch, open the **Shortcuts** app to run either shortcut.
+- To add one to a watch face: press and hold the face, tap **Edit**, swipe to the complications, tap one, choose **Shortcuts**, then choose **Morsel calories**.
+- Watch faces can't show the calorie number directly, so the complication shows a Shortcuts icon. Tap it to see the number.
+
+## How it works and limits
+
+- Items ticked from the watch show as ticked in Morsel straight away, on both phones.
+- On a list that feeds the Pantry, the Pantry is updated the next time Morsel is open on any phone.
+- The shopping shortcut only shows items that aren't ticked yet. It shows the list as of the last time Morsel was open and the list changed.
+- If a shortcut stops working, copy a new access code in Morsel and paste it over the old one in both shortcuts. This can happen after a Google password change, for example.

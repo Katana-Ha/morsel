@@ -60,6 +60,8 @@ else {
         }
       },
       signOut: () => A.signOut(auth),
+      // long-lived sign-in token for the Apple Watch shortcuts (see WATCH.md)
+      token: () => (auth.currentUser && auth.currentUser.refreshToken) || null,
     });
   } catch (e) {
     console.error(e);
@@ -93,5 +95,6 @@ function demoBackend() {
     configured: true, db,
     onUser: cb => setTimeout(() => cb({ uid: 'demo', email: 'demo@localhost' }), 0),
     signIn: async () => {}, signOut: async () => { localStorage.removeItem(KEY); },
+    token: () => 'demo-access-code',
   };
 }
