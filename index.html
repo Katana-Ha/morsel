@@ -107,6 +107,12 @@ label.t input{width:22px;height:22px;margin:0}
 .row span{flex:1}
 .done{text-decoration:line-through;color:var(--mut)}
 .n{width:70px;display:inline-block;margin:0 0 0 6px}
+.srch{position:relative;display:block}
+.srch input{padding-right:40px}
+.sx{position:absolute;right:8px;top:calc(50% - 2px);transform:translateY(-50%);width:24px;height:24px;border:0;border-radius:50%;padding:0;background:var(--mut);color:var(--bg);opacity:.75;display:flex;align-items:center;justify-content:center;cursor:pointer}
+.srch input:placeholder-shown+.sx{display:none!important}
+.addbar .srch{flex:1;min-width:0}
+#bar .addbar .srch .sx{top:50%;width:24px;height:24px;background:var(--mut);color:var(--bg)}
 </style></head><body><div id="app"><div id="sc"><main>
 
 
@@ -176,7 +182,7 @@ async function pantryAdd(text){
 
 function R(force){
   if(!force&&(edit||(/INPUT|TEXTAREA/.test(document.activeElement.tagName)&&!/^(xa|pa)$/.test(document.activeElement.id))))return;
-  const bh=addbar()+((db&&tab==='recipes'&&!edit&&!vw&&!impm&&!pick&&!rch&&!sl)?`${rsd?'<div class="sd"><button data-a="rnew">Type in recipe</button><button data-a="rpaste">Paste a recipe</button><button data-a="rweb">From a website</button><button data-a="rpap">From Paprika</button></div>':''}<div class="addbar"><input id="q" placeholder="Search recipes" value="${esc(q)}"><button data-a="rmenu" aria-label="Add recipe"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button></div>`:'');
+  const bh=addbar()+((db&&tab==='recipes'&&!edit&&!vw&&!impm&&!pick&&!rch&&!sl)?`${rsd?'<div class="sd"><button data-a="rnew">Type in recipe</button><button data-a="rpaste">Paste a recipe</button><button data-a="rweb">From a website</button><button data-a="rpap">From Paprika</button></div>':''}<div class="addbar"><span class="srch"><input id="q" placeholder="Search recipes" value="${esc(q)}"><button type="button" class="sx" data-a="sclr" aria-label="Clear search"><svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></span><button data-a="rmenu" aria-label="Add recipe"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button></div>`:'');
   const nh='<div class="tb">'+[['recipes','Recipes'],['shop','Shop'],['week','Diary'],['pantry','Pantry'],['imp','More']]
     .map(([k,l])=>`<button class="${tab===k&&!edit?'on':''}" data-a="tab" data-id="${k}">${ICO[k]}<span>${l}</span>${k==='week'&&wk().length?`<i class="bd">${wk().length}</i>`:''}</button>`).join('')+'</div>';
   if(nh!==lastNav){lastNav=nh;$('#nav').innerHTML=nh}
@@ -248,7 +254,7 @@ const SC=(()=>{try{return JSON.parse(localStorage.getItem('rbscale')||'{}')}catc
 function saveSc(){if(!vw)return;if(mult===1)delete SC[vw];else SC[vw]=mult;try{localStorage.setItem('rbscale',JSON.stringify(SC))}catch(x){}}
 let sdOpen=false,rch=false,rq='',sl=null,lsel={},impm=null,rsd=false;
 function rlist(){const rs=rcs().filter(r=>((r.title||'')+(r.ing||'')).toLowerCase().includes(rq.toLowerCase()));return rs.map(r=>`<div class="card rc" data-a="rpk" data-id="${r.id}"><b>${esc(r.title)}</b><div class="m">Serves ${esc(r.servings)}</div></div>`).join('')||'<p class="m">No recipes found.</p>'}
-function rchV(){return `<button class="b" data-a="rback">← Back</button><h2 style="margin:14px 0 6px">Choose a recipe</h2><input id="rqi" placeholder="Search recipes" value="${esc(rq)}"><div id="rl">${rlist()}</div>`}
+function rchV(){return `<button class="b" data-a="rback">← Back</button><h2 style="margin:14px 0 6px">Choose a recipe</h2><span class="srch"><input id="rqi" placeholder="Search recipes" value="${esc(rq)}"><button type="button" class="sx" data-a="sclr" aria-label="Clear search"><svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></span><div id="rl">${rlist()}</div>`}
 function lsItems(l){return(l.items||'').split('\n').map(x=>x.trim()).filter(x=>x&&!/:\s*$/.test(x))}
 function slV(){
   const ls=Object.entries(LS).sort((a,b)=>(a[1].name||'').localeCompare(b[1].name||''));
@@ -298,7 +304,7 @@ function expandLines(ls,d){
 }
 function lkList(q){const cur=edit==='new'?null:edit;return rcs().filter(r=>r.id!==cur&&(r.title||'').toLowerCase().includes((q||'').toLowerCase())).map(r=>`<div class="card rc" data-a="lkpick" data-id="${r.id}"><b>${esc(r.title)}</b></div>`).join('')||'<p class="m">No recipes found.</p>'}
 function openLk(){
-  $('#md').innerHTML=`<div class="card" style="max-width:380px;width:100%;max-height:85%;overflow:auto"><b>Add a recipe${lkField==='ing'?' as an ingredient':''}</b>${lkField==='ing'?'<p class="m">Amount (optional), e.g. 1/2 for half a batch</p><input id="lka" placeholder="Amount">':''}<input id="lkq" placeholder="Search recipes"><div id="lkl">${lkList('')}</div><button class="b" data-a="tx">Cancel</button></div>`;
+  $('#md').innerHTML=`<div class="card" style="max-width:380px;width:100%;max-height:85%;overflow:auto"><b>Add a recipe${lkField==='ing'?' as an ingredient':''}</b>${lkField==='ing'?'<p class="m">Amount (optional), e.g. 1/2 for half a batch</p><input id="lka" placeholder="Amount">':''}<span class="srch"><input id="lkq" placeholder="Search recipes"><button type="button" class="sx" data-a="sclr" aria-label="Clear search"><svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></span><div id="lkl">${lkList('')}</div><button class="b" data-a="tx">Cancel</button></div>`;
   $('#md').style.display='flex';
 }
 const DI={};let uid=null,dview=null,afo=null,dmsg='',ddate='';
@@ -446,11 +452,11 @@ function addVn(){
     if(rec.length)h+='<div class="m" style="margin:14px 0 4px">Recent</div>'+rec.map(e=>`<div class="card rc" data-a="afrec" data-id="${e.id}"><b>${esc(e.name)}</b><div class="m" style="font-size:12px">${rn(e.kcal)} kcal</div></div>`).join('');
   }else if(a.mode==='recipe'){
     const r=RC[a.rid],port=qty(String(a.port))||0;
-    h+=`<input id="afq" placeholder="Search recipes" value="${esc(a.q||'')}">`;
+    h+=`<span class="srch"><input id="afq" placeholder="Search recipes" value="${esc(a.q||'')}"><button type="button" class="sx" data-a="sclr" aria-label="Clear search"><svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></span>`;
     if(r){const n=r.nut;h+=`<div class="card">${tick('afadd')}<b>${esc(r.title)}</b><div class="m" style="margin-top:6px">Servings eaten (e.g. 1 or 1/2)</div><input id="afpt" value="${esc(a.port)}">${n?`<div class="m">${rn((+n.calories||0)*port)} kcal · Carbs ${rn((+n.carbs_g||0)*port)} g · Fat ${rn((+n.fat_g||0)*port)} g · Protein ${rn((+n.protein_g||0)*port)} g</div>`:'<div class="m">No nutrition saved for this recipe.</div>'}</div>`}
     h+=errp+`<div id="afl">${afList()}</div>`;
   }else if(a.mode==='foods'){
-    h+=`<div style="display:flex;gap:8px;align-items:center"><input id="afq" placeholder="Search foods" value="${esc(a.q||'')}" style="flex:1"><button class="b" data-a="fnew" style="margin:4px 0 8px;white-space:nowrap">+ New food</button></div>`;
+    h+=`<div style="display:flex;gap:8px;align-items:center"><span class="srch" style="flex:1"><input id="afq" placeholder="Search foods" value="${esc(a.q||'')}"><button type="button" class="sx" data-a="sclr" aria-label="Clear search"><svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></span><button class="b" data-a="fnew" style="margin:4px 0 8px;white-space:nowrap">+ New food</button></div>`;
     const f=DI[a.fid];
     if(f&&f.k==='food'){
       const au=a.au||'ref',amt=qty(String(a.amt==null?'1':a.amt))||0,ref=+f.ref||1,fac=au==='ref'?amt:amt/ref,tot=au==='ref'?amt*ref:amt;
@@ -663,7 +669,7 @@ function fsList(){
 }
 function foodsPage(){
   if(!uid)return '<button class="b" data-a="mback">← Back</button><p class="m">Saved foods are private to you and need you to be signed in.</p>';
-  return `<button class="b" data-a="mback">← Back</button><div style="display:flex;align-items:center;justify-content:space-between;margin:12px 0 8px"><h2 style="margin:0">Saved foods</h2><button class="b p" style="margin:0" data-a="fnew">+ New food</button></div><input id="fsq" placeholder="Search saved foods" value="${esc(fsrch)}"><div id="fsl">${fsList()}</div>`;
+  return `<button class="b" data-a="mback">← Back</button><div style="display:flex;align-items:center;justify-content:space-between;margin:12px 0 8px"><h2 style="margin:0">Saved foods</h2><button class="b p" style="margin:0" data-a="fnew">+ New food</button></div><span class="srch"><input id="fsq" placeholder="Search saved foods" value="${esc(fsrch)}"><button type="button" class="sx" data-a="sclr" aria-label="Clear search"><svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></span><div id="fsl">${fsList()}</div>`;
 }
 function moreV(){
   const html=impAll(),parts=html.split(/(?=<div class="card"><b>)/).filter(p=>p.indexOf('<div class="card"><b>')===0);
@@ -747,6 +753,7 @@ document.addEventListener('click',async e=>{
   try{
   if(a==='signin'){err='';try{await RB.signIn()}catch(x){err=authErr(x)}}
   else if(a==='signout'){await RB.signOut();location.reload();return}
+  else if(a==='sclr'){const i=b.parentNode.querySelector('input');if(i){i.value='';i.dispatchEvent(new Event('input',{bubbles:true}));if(document.activeElement!==i)i.focus()}return}
   else if(a==='tab'){tab=id;edit=null;vw=null;pick=null;rch=false;sl=null;sdOpen=false;impm=null;rsd=false;dview=null;afo=null;moreSec=null;userNav=true;msg=''}
   else if(a==='open'){vw=id;vwst=[];mult=SC[id]||1}
   else if(a==='mset'){mult=+id;saveSc()}
@@ -1078,6 +1085,7 @@ function swEnd(act){
   if(act&&s.dx<-90){const id=s.el.dataset.id;if(s.el.dataset.sw==='recipe')askDel(id);else{rm(id);R(true)}}
 }
 document.addEventListener('touchend',()=>swEnd(true));
+document.addEventListener('mousedown',e=>{if(e.target.closest('.sx'))e.preventDefault()});
 document.addEventListener('paste',e=>{
   if(!edit)return;const cd=e.clipboardData;if(!cd)return;
   const f=[...(cd.files||[])].find(x=>/^image\//.test(x.type));if(!f)return;
