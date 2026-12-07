@@ -52,6 +52,14 @@ html,body{height:100%;overflow:hidden;overscroll-behavior:none}
 #bar{position:fixed;left:0;right:0;z-index:11;padding:8px 12px;background:var(--card);background:color-mix(in srgb,var(--card) 82%,transparent);-webkit-backdrop-filter:saturate(180%) blur(20px);backdrop-filter:saturate(180%) blur(20px)}
 #bar:empty{display:none}
 .kb nav{display:none}
+.lhd{display:flex;align-items:center;gap:8px;margin:2px 0 4px}
+.lsb{display:inline-flex;align-items:center;gap:6px;border:0;background:none;padding:4px 0;font:inherit;font-size:24px;font-weight:700;color:var(--fg);cursor:pointer}
+.lsb svg{color:var(--mut);transition:transform .15s}.lsb.op svg{transform:rotate(180deg)}
+.lmn{padding:4px 0;margin:4px 0 12px}
+.lmn .lmi{display:flex;align-items:center;gap:10px;width:100%;border:0;background:none;padding:12px 16px;font:inherit;font-size:16px;color:var(--fg);text-align:left;cursor:pointer}
+.lmn .lmi+.lmi{border-top:1px solid var(--bd)}
+.lmn .lmi .m{margin:0 0 0 auto}.lmn .lmi .ck{width:18px;color:var(--ac);font-weight:700}
+.lmn .lmx{color:var(--ac)}
 .sd{position:absolute;right:12px;bottom:100%;display:flex;flex-direction:column;align-items:flex-end;gap:10px;padding-bottom:10px}
 .sd button{padding:12px 20px;border:0;border-radius:999px;background:var(--card);color:var(--fg);font:inherit;font-size:15px;font-weight:500;box-shadow:0 4px 16px rgba(0,0,0,.22)}
 #bar .addbar{display:flex;gap:8px;align-items:center;max-width:640px;margin:0 auto}
@@ -145,16 +153,27 @@ function parseIng(l){
   return{q:qty(m[1]),u,n:rest.replace(/^of\s+/i,'')};
 }
 const key=p=>p.n.toLowerCase().replace(/s$/,'')+'|'+p.u;
-function shop(){
+// Shopping lists: names live in settings/shoplists; each extras item has l (list id, missing = 'main').
+let cl=(()=>{try{return localStorage.getItem('rbshopl')||'main'}catch(e){return 'main'}})(),lsOpen=false;
+function slDefs(){return Object.assign({},(S2.shoplists||{}).lists)}
+function shopLists(){
+  const d=slDefs(),m=d.main||{};
+  return [{id:'main',name:m.name||'Groceries',pantry:m.pantry!==false}].concat(Object.entries(d).filter(([k])=>k!=='main').map(([k,v])=>({id:k,name:v.name||'List',pantry:!!v.pantry,t:v.t||0})).sort((a,b)=>a.t-b.t));
+}
+function curList(){const ls=shopLists();return ls.find(l=>l.id===cl)||ls[0]}
+function setList(id){cl=id;lsOpen=false;try{localStorage.setItem('rbshopl',id)}catch(e){}}
+function xAdd(text,l){l=l||curList().id;return db.collection('extras').add(l==='main'?{text}:{text,l})}
+function shop(l){
   const map={};
   wk().forEach(r=>{const f=(+r.want||r.servings)/(+r.servings||1);
     expandLines(r.ing.split('\n').filter(x=>x.trim()),0).filter(x=>!/:\s*$/.test(x.trim())).forEach(line=>{
       const p=parseIng(line),k=sid(key(p));
-      map[k]=map[k]||{id:k,n:p.n,u:p.u,q:0,has:false};
+      map[k]=map[k]||{id:k,pk:k,n:p.n,u:p.u,q:0,has:false};
       map[k].r=true;if(p.q!=null){map[k].q+=p.q*f;map[k].rq=(map[k].rq||0)+p.q*f;map[k].has=true}
     })});
-  Object.entries(X).forEach(([id,x])=>{const p=parseIng(x.text||''),k=sid(key(p));
-    map[k]=map[k]||{id:k,n:p.n,u:p.u,q:0,has:false};
+  const L=l||curList().id,pre=L==='main'?'':L+'~';
+  Object.entries(X).forEach(([id,x])=>{if((x.l||'main')!==L)return;const p=parseIng(x.text||''),k0=sid(key(p)),k=pre+k0;
+    map[k]=map[k]||{id:k,pk:k0,n:p.n,u:p.u,q:0,has:false};
     if(p.q!=null){map[k].q+=p.q;map[k].has=true}map[k].x=(map[k].x||[]).concat(id)});
   return Object.values(map).filter(it=>{
     if(!(it.r&&H[it.id]&&Math.abs((H[it.id].q||0)-(it.rq||0))<0.01))return true;
@@ -165,14 +184,15 @@ function shop(){
 const fmt=i=>(i.has?(Math.round(i.q*100)/100)+(i.u?' '+i.u:'')+' ':'')+i.n;
 
 async function tick(id,on){
-  const it=shop().find(x=>x.id===id),p=P[id];if(!it)return;
+  const it=shop().find(x=>x.id===id);if(!it)return;
+  const pid=it.pk||id,p=P[pid],toP=curList().pantry;
   if(on){
-    await db.doc('checks/'+id).set({on:true,q:it.q,has:it.has});
-    await db.doc('pantry/'+id).set({n:it.n,u:it.u,has:!!(it.has||(p&&p.has)),q:((p&&p.q)||0)+(it.has?it.q:0)});
+    await db.doc('checks/'+id).set(toP?{on:true,q:it.q,has:it.has}:{on:true,np:true});
+    if(toP)await db.doc('pantry/'+pid).set({n:it.n,u:it.u,has:!!(it.has||(p&&p.has)),q:((p&&p.q)||0)+(it.has?it.q:0)});
   }else{
     const c=C[id]||{};await db.doc('checks/'+id).delete();
-    if(p){const nq=(p.q||0)-(c.q||0);
-      if(p.has&&nq>0.001)await db.doc('pantry/'+id).set(Object.assign({},p,{q:nq}));else await db.doc('pantry/'+id).delete()}
+    if(p&&!c.np){const nq=(p.q||0)-(c.q||0);
+      if(p.has&&nq>0.001)await db.doc('pantry/'+pid).set(Object.assign({},p,{q:nq}));else await db.doc('pantry/'+pid).delete()}
   }
 }
 async function pantryAdd(text){
@@ -255,6 +275,13 @@ function saveSc(){if(!vw)return;if(mult===1)delete SC[vw];else SC[vw]=mult;try{l
 let sdOpen=false,rch=false,rq='',sl=null,lsel={},impm=null,rsd=false;
 function rlist(){const rs=rcs().filter(r=>((r.title||'')+(r.ing||'')).toLowerCase().includes(rq.toLowerCase()));return rs.map(r=>`<div class="card rc" data-a="rpk" data-id="${r.id}"><b>${esc(r.title)}</b><div class="m">Serves ${esc(r.servings)}</div></div>`).join('')||'<p class="m">No recipes found.</p>'}
 function rchV(){return `<button class="b" data-a="rback">← Back</button><h2 style="margin:14px 0 6px">Choose a recipe</h2><span class="srch"><input id="rqi" placeholder="Search recipes" value="${esc(rq)}"><button type="button" class="sx" data-a="sclr" aria-label="Clear search"><svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></span><div id="rl">${rlist()}</div>`}
+function toPick(){const ls=shopLists();if(ls.length<2)return '';const c=curList().id;return `<span class="m">Add to</span><select id="tol">${ls.map(l=>`<option value="${esc(l.id)}"${l.id===c?' selected':''}>${esc(l.name)}</option>`).join('')}</select>`}
+function toSel(){const e=$('#tol');return (e&&e.value)||curList().id}
+function openSL(id){
+  const l=id?shopLists().find(x=>x.id===id)||{}:{name:'',pantry:false};
+  $('#md').innerHTML=`<div class="card" style="max-width:340px;width:100%"><b>${id?'Edit list':'New shopping list'}</b><input id="sln" placeholder="List name (e.g. Things for the house)" value="${esc(l.name||'')}"><label class="t"><input type="checkbox" id="slp"${l.pantry?' checked':''}><span>Ticked items go to the pantry</span></label><button class="b p" data-a="slsv" data-id="${esc(id||'')}">Save</button><button class="b" data-a="tx">Cancel</button>${id&&id!=='main'?`<button class="b" data-a="sldel" data-id="${esc(id)}">Delete</button>`:''}</div>`;
+  $('#md').style.display='flex';setTimeout(()=>{const i=$('#sln');if(i&&!id)i.focus()},50);
+}
 function lsItems(l){return(l.items||'').split('\n').map(x=>x.trim()).filter(x=>x&&!/:\s*$/.test(x))}
 function slV(){
   const ls=Object.entries(LS).sort((a,b)=>(a[1].name||'').localeCompare(b[1].name||''));
@@ -263,7 +290,7 @@ function slV(){
 function lpV(){
   const l=LS[sl];if(!l)return slV();
   const its=lsItems(l),n=its.filter((x,i)=>lsel[i]!==false).length;
-  return `<button class="b" data-a="slback">← Back</button><h2 style="margin:14px 0 2px">${esc(l.name)}</h2><p class="m">Untick anything you don’t need this time.</p><div class="card">${its.map((x,i)=>`<label class="t"><input type="checkbox" data-a="lchk" data-id="${i}" ${lsel[i]!==false?'checked':''}><span>${esc(x)}</span></label>`).join('')}</div><button class="b p" data-a="lgo">Add ${n} item${n===1?'':'s'} to list</button>`;
+  return `<button class="b" data-a="slback">← Back</button><h2 style="margin:14px 0 2px">${esc(l.name)}</h2><p class="m">Untick anything you don’t need this time.</p><div class="card">${its.map((x,i)=>`<label class="t"><input type="checkbox" data-a="lchk" data-id="${i}" ${lsel[i]!==false?'checked':''}><span>${esc(x)}</span></label>`).join('')}</div>${toPick()}<button class="b p" data-a="lgo">Add ${n} item${n===1?'':'s'} to list</button>`;
 }
 const ckey=n=>String(n||'').toLowerCase().replace(/[^a-z0-9 ]/g,'').replace(/\s+/g,' ').trim().replace(/s$/,'');
 function lpAct(el){if(el.classList.contains('pr')){const p=P[el.dataset.id];if(p)openCat(p.n)}else openItem(el.dataset.id)}
@@ -385,7 +412,7 @@ async function saveFile(name,text){
 function buildBackup(){
   const arr=o=>Object.entries(o).map(([id,v])=>Object.assign({id},v));
   const di=Object.entries(DI).map(([id,v])=>Object.assign({id},v));
-  return{app:'recipe-box',version:2,exported:new Date().toISOString(),recipes:arr(RC),pantry:arr(P),extras:arr(X),lists:arr(LS),settings:{usuals:S2.usuals||null,cats:S2.cats||null},diary:{foods:di.filter(e=>e.k==='food'),meals:di.filter(e=>e.k==='meal'),entries:di.filter(e=>e.k==='e'),targets:DI.targets||null,prefs:DI.prefs||null}};
+  return{app:'recipe-box',version:2,exported:new Date().toISOString(),recipes:arr(RC),pantry:arr(P),extras:arr(X),lists:arr(LS),settings:{usuals:S2.usuals||null,cats:S2.cats||null,shoplists:S2.shoplists||null},diary:{foods:di.filter(e=>e.k==='food'),meals:di.filter(e=>e.k==='meal'),entries:di.filter(e=>e.k==='e'),targets:DI.targets||null,prefs:DI.prefs||null}};
 }
 async function restoreAll(o){
   const strip=x=>{const y=Object.assign({},x);delete y.id;return y};
@@ -394,13 +421,14 @@ async function restoreAll(o){
   const hv=new Set(rcs().map(r=>(r.title||'')+'|'+(r.ing||'')));
   for(const r of (o.recipes||[])){if(!r||!r.title||hv.has((r.title||'')+'|'+(r.ing||'')))continue;const sv=+r.servings||4;push('recipes',db.collection('recipes').add(Object.assign({title:r.title,servings:sv,ing:r.ing||'',method:r.method||'',src:r.src||'',wk:false,want:sv,t:r.t||Date.now(),img:r.img||''},r.nut?{nut:r.nut}:{})))}
   for(const p of (o.pantry||[])){if(!p||!p.id||P[p.id])continue;push('pantry items',db.doc('pantry/'+p.id).set(strip(p)))}
-  const ht=new Set(Object.values(X).map(x=>x.text));
-  for(const x of (o.extras||[])){if(!x||!x.text||ht.has(x.text))continue;push('list items',db.collection('extras').add(strip(x)))}
+  const ht=new Set(Object.values(X).map(x=>x.text+'|'+(x.l||'main')));
+  for(const x of (o.extras||[])){if(!x||!x.text||ht.has(x.text+'|'+(x.l||'main')))continue;push('list items',db.collection('extras').add(strip(x)))}
   const hl=new Set(Object.values(LS).map(l=>l.name));
   for(const l of (o.lists||[])){if(!l||!l.name||hl.has(l.name))continue;push('saved lists',db.collection('lists').add(strip(l)))}
   const st=o.settings||{};
   if(st.usuals&&!S2.usuals)jobs.push(db.doc('settings/usuals').set(st.usuals));
   if(st.cats&&!S2.cats)jobs.push(db.doc('settings/cats').set(st.cats));
+  if(st.shoplists&&st.shoplists.lists)jobs.push(db.doc('settings/shoplists').set({lists:Object.assign({},st.shoplists.lists,slDefs())}));
   let note='';
   const d=o.diary;
   if(d&&uid){
@@ -551,7 +579,7 @@ function pickV(){
   <p class="m">Untick anything you already have.</p>
   <span class="m">Servings (recipe makes ${esc(r.servings)})</span><input class="n" type="number" min="1" value="${psv}" data-a="psv">
   <div class="card" style="margin-top:10px">${ls.map((l,i)=>`<label class="t"><input type="checkbox" data-a="psel" data-id="${i}" ${sel[i]!==false?'checked':''}><span>${esc(scaled(l,f))}</span></label>`).join('')}</div>
-  <button class="b p" data-a="pkadd">Add ${n} item${n===1?'':'s'} to list</button>`;
+  ${toPick()}<button class="b p" data-a="pkadd">Add ${n} item${n===1?'':'s'} to list</button>`;
 }
 function detail(){
   const r=Object.assign({},RC[vw],{wk:Object.values(PL).some(p=>p.rid===vw)});
@@ -610,12 +638,17 @@ function oldweek(){
   <input class="n" type="number" min="1" value="${esc(r.want)}" data-a="want" data-id="${r.id}">
   <button class="b" data-a="wk" data-id="${r.id}">Remove</button></div>`).join('');
 }
+function lsHead(){
+  const ls=shopLists(),c=curList();
+  const menu=lsOpen?`<div class="card lmn">${ls.map(l=>{const n=shop(l.id).filter(i=>!C[i.id]).length;return `<button class="lmi" data-a="lpick" data-id="${esc(l.id)}"><span class="ck">${l.id===c.id?'✓':''}</span><span>${esc(l.name)}</span><span class="m">${n||''}</span></button>`}).join('')}<button class="lmi lmx" data-a="lnew"><span class="ck">+</span><span>New list</span></button><button class="lmi lmx" data-a="lman"><span class="ck"></span><span>Manage lists</span></button></div>`:'';
+  return `<div class="lhd"><button class="lsb${lsOpen?' op':''}" data-a="lsopen" aria-haspopup="true" aria-expanded="${lsOpen}">${esc(c.name)}<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></button></div>${menu}`;
+}
 function shopV(){
-  const s=shop(),add1='';
-  if(!s.length)return add1+'<p class="m">Nothing here yet. Add recipes to your week or add items below.</p>';
-  const row=i=>`<div class="row swd" data-sw="shop" data-a="tog" data-id="${i.id}" style="cursor:pointer"><input type="checkbox" ${C[i.id]?'checked':''} style="width:22px;height:22px;margin:0;pointer-events:none" tabindex="-1"><span class="${C[i.id]?'done':''}">${esc(fmt(i))}${P[i.id]&&!C[i.id]?` <span class="m">· pantry: ${esc(fmt(P[i.id]))}</span>`:''}</span><button class="b" style="margin-left:auto" data-a="xdel" data-id="${i.id}">✕</button></div>`;
+  const s=shop(),add1=lsHead(),toP=curList().pantry;
+  if(!s.length)return add1+'<p class="m">Nothing on this list yet. Add items below.</p>';
+  const row=i=>`<div class="row swd" data-sw="shop" data-a="tog" data-id="${i.id}" style="cursor:pointer"><input type="checkbox" ${C[i.id]?'checked':''} style="width:22px;height:22px;margin:0;pointer-events:none" tabindex="-1"><span class="${C[i.id]?'done':''}">${esc(fmt(i))}${toP&&P[i.pk]&&!C[i.id]?` <span class="m">· pantry: ${esc(fmt(P[i.pk]))}</span>`:''}</span><button class="b" style="margin-left:auto" data-a="xdel" data-id="${i.id}">✕</button></div>`;
   const td=s.filter(i=>!C[i.id]),dn=s.filter(i=>C[i.id]);
-  return add1+'<p class="m">Tap an item to tick it off. Ticked items move to your pantry.</p>'
+  return add1+`<p class="m">Tap an item to tick it off.${toP?' Ticked items move to your pantry.':''}</p>`
    +(td.length?ORD.filter(c=>td.some(i=>cat(i.n)===c)).map(c=>`<h3 style="margin:14px 0 6px;font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)">${esc(c)}</h3><div class="card">${td.filter(i=>cat(i.n)===c).map(row).join('')}</div>`).join(''):'<p class="m">Everything is ticked off.</p>')
    +(dn.length?`<h3 style="margin:16px 0 6px">Purchased (${dn.length})</h3><button class="b" style="margin-bottom:8px" data-a="clrp">Clear all purchased</button><div class="card">${dn.map(row).join('')}</div>`:'')
    +'';
@@ -661,7 +694,7 @@ function form0(){
   ${edit!=='new'?'<button class="b" data-a="del">Delete</button>':''}</div>`;
 }
 let moreSec=null,fsrch='';
-const LBL={'Opens on':'Start screen','Nutrition targets':'Nutrition targets','Saved foods':'Saved foods','Saved lists':'Saved shopping lists','Usual ingredients':'Usual ingredients','Older version':'Import from older version','Backup/Restore':'Backup / restore','Account':'Account'};
+const LBL={'Opens on':'Start screen','Nutrition targets':'Nutrition targets','Saved foods':'Saved foods','Shopping lists':'Shopping lists','Saved lists':'Saved item lists','Usual ingredients':'Usual ingredients','Older version':'Import from older version','Backup/Restore':'Backup / restore','Account':'Account'};
 function fsList(){
   const q=(fsrch||'').toLowerCase();
   const fs=Object.entries(DI).filter(([i,e])=>e.k==='food'&&((e.name||'')+' '+(e.brand||'')).toLowerCase().includes(q)).map(([i,e])=>Object.assign({id:i},e)).sort((a,b)=>(a.name||'').localeCompare(b.name||''));
@@ -681,16 +714,17 @@ function moreV(){
     return `<button class="b" data-a="mback">← Back</button><h2 style="margin:12px 0 8px">${esc(LBL[moreSec]||moreSec)}</h2>${body}<p class="m">${esc(msg)}</p>`;
   }
   const ts=parts.map(title);
-  if(uid){const i=ts.indexOf('Saved lists');ts.splice(i<0?ts.length:i,0,'Saved foods')}
+  if(uid){const i=ts.indexOf('Shopping lists');ts.splice(i<0?ts.length:i,0,'Saved foods')}
   return ts.map(t=>`<div class="card rc" data-a="msec" data-id="${esc(t)}" style="display:flex;align-items:center;justify-content:space-between"><b>${esc(LBL[t]||t)}</b><span style="color:var(--mut);font-size:20px">›</span></div>`).join('');
 }
 function imp(){return moreV()}
-function impAll(){return imp0().replace(/<div class="card"><b>(Paste a recipe|From a website|From Paprika)<\/b>[\s\S]*?<\/div>/g,'').replace(/<div class="card"><b>Daily nutrition targets<\/b>[\s\S]*?data-a="tsv">Save<\/button><\/div>/,'').replace('<div class="card"><b>Saved lists</b>',()=>settingsCards()+'<div class="card"><b>Saved lists</b>')}
+function impAll(){return imp0().replace(/<div class="card"><b>(Paste a recipe|From a website|From Paprika)<\/b>[\s\S]*?<\/div>/g,'').replace(/<div class="card"><b>Daily nutrition targets<\/b>[\s\S]*?data-a="tsv">Save<\/button><\/div>/,'').replace('<div class="card"><b>Shopping lists</b>',()=>settingsCards()+'<div class="card"><b>Shopping lists</b>')}
 function impCard(t){const m=imp0().match(new RegExp('<div class="card"><b>'+t+'</b>[\\s\\S]*?</div>'));return m?m[0]:''}
 function impV(){const t={paste:'Paste a recipe',web:'From a website',pap:'From Paprika'}[impm];return `<button class="b" data-a="imback">← Back</button><h2 style="margin:14px 0 6px">${t}</h2>${impCard(t)}<p class="m">${esc(msg)}</p>`}
 function imp0(){
   const n=local().length;
-  return `<div class="card"><b>Saved lists</b><p class="m">Save groups of items, like staples you check before shopping, then add some or all of them to your shopping list from the Shop tab.</p>${Object.entries(LS).sort((a,b)=>(a[1].name||'').localeCompare(b[1].name||'')).map(([id,l])=>`<div class="row"><span>${esc(l.name)} <span class="m">· ${lsItems(l).length} items</span></span><button class="b" data-a="lsed" data-id="${id}">Edit</button></div>`).join('')}<button class="b p" style="margin-top:10px" data-a="lsnew">+ New saved list</button></div>
+  return `<div class="card"><b>Shopping lists</b><p class="m">Separate lists on the Shop tab, like weekly groceries and things for the house. Switch between them by tapping the list name at the top of Shop.</p>${shopLists().map(l=>`<div class="row"><span>${esc(l.name)} <span class="m">· ${(n=>n+' item'+(n===1?'':'s'))(shop(l.id).length)}${l.pantry?' · pantry':''}</span></span><button class="b" data-a="sled" data-id="${esc(l.id)}">Edit</button></div>`).join('')}<button class="b p" style="margin-top:10px" data-a="lnew">+ New list</button></div>
+  <div class="card"><b>Saved lists</b><p class="m">Save groups of items, like staples you check before shopping, then add some or all of them to your shopping list from the Shop tab.</p>${Object.entries(LS).sort((a,b)=>(a[1].name||'').localeCompare(b[1].name||'')).map(([id,l])=>`<div class="row"><span>${esc(l.name)} <span class="m">· ${lsItems(l).length} items</span></span><button class="b" data-a="lsed" data-id="${id}">Edit</button></div>`).join('')}<button class="b p" style="margin-top:10px" data-a="lsnew">+ New saved list</button></div>
   <div class="card"><b>Paste a recipe</b><p class="m">Paste the ingredients and method together, from a book, website or note. I’ll split them into sections for you to check before saving.</p><textarea id="pt" placeholder="Paste recipe text here"></textarea><button class="b p" data-a="ptx">Split into sections</button></div>
   <div class="card"><b>From a website</b><p class="m">Paste the recipe’s web address. Most recipe sites include recipe data that is read automatically, with the photo. You can check everything before saving.</p>
   <input id="hu" type="url" inputmode="url" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="https://…"><button class="b p" data-a="hurl">Import</button>
@@ -754,7 +788,7 @@ document.addEventListener('click',async e=>{
   if(a==='signin'){err='';try{await RB.signIn()}catch(x){err=authErr(x)}}
   else if(a==='signout'){await RB.signOut();location.reload();return}
   else if(a==='sclr'){const i=b.parentNode.querySelector('input');if(i){i.value='';i.dispatchEvent(new Event('input',{bubbles:true}));if(document.activeElement!==i)i.focus()}return}
-  else if(a==='tab'){tab=id;edit=null;vw=null;pick=null;rch=false;sl=null;sdOpen=false;impm=null;rsd=false;dview=null;afo=null;moreSec=null;userNav=true;msg=''}
+  else if(a==='tab'){tab=id;lsOpen=false;edit=null;vw=null;pick=null;rch=false;sl=null;sdOpen=false;impm=null;rsd=false;dview=null;afo=null;moreSec=null;userNav=true;msg=''}
   else if(a==='open'){vw=id;vwst=[];mult=SC[id]||1}
   else if(a==='mset'){mult=+id;saveSc()}
   else if(a==='eopen'){openEntry(id);return}
@@ -892,14 +926,30 @@ document.addEventListener('click',async e=>{
   }
   else if(a==='phrm'){snapForm();fimg=''}
   else if(a==='ctsv'||a==='ctauto'){const k=ckey(b.dataset.n),m=Object.assign({},(S2.cats||{}).map);if(a==='ctsv')m[k]=$('#ctsel').value;else delete m[k];db.doc('settings/cats').set({map:m});$('#md').style.display='none'}
-  else if(a==='eisv'){const v=$('#eit').value.trim(),it=shop().find(x=>x.id===id);if(v&&it&&v!==fmt(it)){rm(id);db.collection('extras').add({text:v})}$('#md').style.display='none'}
+  else if(a==='eisv'){const v=$('#eit').value.trim(),it=shop().find(x=>x.id===id);if(v&&it&&v!==fmt(it)){rm(id);xAdd(v)}$('#md').style.display='none'}
   else if(a==='sdr'){sdOpen=false;rch=true;rq=''}
   else if(a==='sds'){sdOpen=false;sl='choose'}
   else if(a==='rback')rch=false;
   else if(a==='rpk'){rch=false;pick=id;psv=Math.round((+RC[id].servings||1)*(SC[id]||1)*100)/100||1;sel={}}
   else if(a==='slback')sl=(sl&&sl!=='choose')?'choose':null;
   else if(a==='slp'){sl=id;lsel={}}
-  else if(a==='lgo'){const l=LS[sl];if(l)lsItems(l).filter((x,i)=>lsel[i]!==false).forEach(x=>db.collection('extras').add({text:x}));sl=null;tab='shop'}
+  else if(a==='lgo'){const l=LS[sl],t=toSel();if(l)lsItems(l).filter((x,i)=>lsel[i]!==false).forEach(x=>xAdd(x,t));setList(t);sl=null;tab='shop'}
+  else if(a==='lsopen')lsOpen=!lsOpen;
+  else if(a==='lpick')setList(id);
+  else if(a==='lnew'){lsOpen=false;openSL('')}
+  else if(a==='lman'){lsOpen=false;tab='imp';moreSec='Shopping lists';msg=''}
+  else if(a==='sled')openSL(id);
+  else if(a==='slsv'){
+    const nm=$('#sln').value.trim()||'List',pa=$('#slp').checked,d=slDefs();let k=id;
+    if(!k){k=Math.random().toString(36).slice(2,10);d[k]={name:nm,pantry:pa,t:Date.now()}}else d[k]=Object.assign({},d[k],{name:nm,pantry:pa});
+    S2.shoplists={lists:d};db.doc('settings/shoplists').set({lists:d});if(!id&&tab==='shop')setList(k);$('#md').style.display='none';if(document.activeElement)document.activeElement.blur();
+  }
+  else if(a==='sldel'){const n=shop(id).length;$('#md').innerHTML=`<div class="card" style="max-width:320px;width:100%"><b>Delete this list?</b><p class="m">“${esc((shopLists().find(l=>l.id===id)||{}).name)}”${n?` and its ${n} item${n===1?'':'s'}`:''} will be deleted for everyone using this app.</p><button class="b p" style="background:#b91c1c;border-color:#b91c1c" data-a="sldelgo" data-id="${esc(id)}">Delete</button><button class="b" data-a="tx">Cancel</button></div>`}
+  else if(a==='sldelgo'){
+    if(id&&id!=='main'){Object.entries(X).filter(([k,x])=>x.l===id).forEach(([k])=>db.doc('extras/'+k).delete());Object.keys(C).filter(k=>k.indexOf(id+'~')===0).forEach(k=>db.doc('checks/'+k).delete());
+      const d=slDefs();delete d[id];S2.shoplists={lists:d};db.doc('settings/shoplists').set({lists:d});if(cl===id)setList('main')}
+    $('#md').style.display='none';
+  }
   else if(a==='lsnew')openLS('');
   else if(a==='lsed')openLS(id);
   else if(a==='lsfill')$('#lsi').value=shop().map(i=>fmt(i)).join('\n');
@@ -924,7 +974,7 @@ document.addEventListener('click',async e=>{
   else if(a==='back'){vw=vwst.length?vwst.pop():null;mult=vw?(SC[vw]||1):1}
   else if(a==='toshop'){pick=id;psv=Math.round((+RC[id].servings||1)*mult*100)/100||1;sel={}}
   else if(a==='pkback')pick=null;
-  else if(a==='pkadd'){const r=RC[pick],f=psv/(+r.servings||1);pItems(r).filter((l,i)=>sel[i]!==false).forEach(l=>db.collection('extras').add({text:scaled(l,f)}));pick=null;vw=null;tab='shop'}
+  else if(a==='pkadd'){const r=RC[pick],f=psv/(+r.servings||1),t=toSel();pItems(r).filter((l,i)=>sel[i]!==false).forEach(l=>xAdd(scaled(l,f),t));setList(t);pick=null;vw=null;tab='shop'}
   else if(a==='new'){draft=null;edit='new';resetForm()}
   else if(a==='edit'){edit=id;resetForm()}
   else if(a==='cx'){edit=null;draft=null;impm=null;resetForm()}
@@ -947,7 +997,7 @@ document.addEventListener('click',async e=>{
   }
   else if(a==='padd'){const i=$('#pa'),v=i.value;if(v.trim()){pantryAdd(v);i.value='';i.focus()}}
   else if(a==='pdel')db.doc('pantry/'+id).delete();
-  else if(a==='xadd'){const i=$('#xa'),v=i.value.trim();if(v){db.collection('extras').add({text:v});i.value='';i.focus()}else sdOpen=!sdOpen}
+  else if(a==='xadd'){const i=$('#xa'),v=i.value.trim();if(v){xAdd(v);i.value='';i.focus()}else sdOpen=!sdOpen}
   else if(a==='xdel')rm(id);
   else if(a==='clrp')shop().filter(i=>C[i.id]).forEach(i=>rm(i.id));
   else if(a==='hurl'){
@@ -1092,7 +1142,7 @@ document.addEventListener('paste',e=>{
   e.preventDefault();snapForm();
   shrink(f).then(d=>{fimg=d;ferr='';R(true)},()=>{ferr='Couldn\u2019t read that image.';R(true)});
 });
-document.addEventListener('click',e=>{if(e.target.id==='md'&&!e.target.querySelector('#lsn,#fnm,#msn,#eam'))e.target.style.display='none'});
+document.addEventListener('click',e=>{if(e.target.id==='md'&&!e.target.querySelector('#lsn,#sln,#fnm,#msn,#eam'))e.target.style.display='none'});
 let sr=null;
 document.addEventListener('touchstart',e=>{const el=e.target.closest('[data-swr]');if(!el||e.touches.length!==1){sr=null;return}sr={el,x:e.touches[0].clientX,y:e.touches[0].clientY,h:false,dx:0}},{passive:true});
 document.addEventListener('touchmove',e=>{
