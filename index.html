@@ -686,8 +686,9 @@ function imp0(){
   const n=local().length;
   return `<div class="card"><b>Saved lists</b><p class="m">Save groups of items, like staples you check before shopping, then add some or all of them to your shopping list from the Shop tab.</p>${Object.entries(LS).sort((a,b)=>(a[1].name||'').localeCompare(b[1].name||'')).map(([id,l])=>`<div class="row"><span>${esc(l.name)} <span class="m">· ${lsItems(l).length} items</span></span><button class="b" data-a="lsed" data-id="${id}">Edit</button></div>`).join('')}<button class="b p" style="margin-top:10px" data-a="lsnew">+ New saved list</button></div>
   <div class="card"><b>Paste a recipe</b><p class="m">Paste the ingredients and method together, from a book, website or note. I’ll split them into sections for you to check before saving.</p><textarea id="pt" placeholder="Paste recipe text here"></textarea><button class="b p" data-a="ptx">Split into sections</button></div>
-  <div class="card"><b>From a website</b><p class="m">This page can’t fetch other sites itself. Paste the recipe page’s HTML source here (desktop: Ctrl/Cmd+U, select all). Most recipe sites embed structured data that is read automatically. If a site doesn’t, copy the recipe text and use “Paste a recipe” instead.</p>
-  <textarea id="h" placeholder="Paste page source here"></textarea><button class="b p" data-a="html">Import</button></div>
+  <div class="card"><b>From a website</b><p class="m">Paste the recipe’s web address. Most recipe sites include recipe data that is read automatically, with the photo. You can check everything before saving.</p>
+  <input id="hu" type="url" inputmode="url" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="https://…"><button class="b p" data-a="hurl">Import</button>
+  <details style="margin-top:14px"><summary class="m" style="font-weight:400">Site not working? Paste its page source instead</summary><p class="m">On a computer: open the page, press Ctrl+U (Cmd+Option+U on Mac), select all, copy and paste here.</p><textarea id="h" placeholder="Paste page source here"></textarea><button class="b" data-a="html">Import source</button></details></div>
   <div class="card"><b>From Paprika</b><p class="m">In Paprika: File → Export → Recipes (.paprikarecipes). Choose that file here.</p>
   <input id="pf" type="file"></div>
   ${n?`<div class="card"><b>Older version</b><p class="m">${n} recipes are saved on this device from the first version.</p><button class="b p" data-a="mig">Copy them to the shared box</button></div>`:''}
@@ -699,14 +700,26 @@ function imp0(){
 
 function findR(o){if(!o||typeof o!=='object')return null;if(Array.isArray(o)){for(const x of o){const r=findR(x);if(r)return r}return null}const t=o['@type'];if(t==='Recipe'||(Array.isArray(t)&&t.includes('Recipe')))return o;return findR(o['@graph'])}
 function steps(x){if(!x)return[];if(typeof x==='string')return[x];if(Array.isArray(x))return x.flatMap(steps);if(x.itemListElement)return steps(x.itemListElement);return x.text?[x.text]:[]}
-function fromHtml(t){
+function fromHtml(t,base){
   const d=new DOMParser().parseFromString(t,'text/html');
+  const abs=x=>{try{return new URL(x,base||undefined).href}catch(e){return /^https?:/.test(x||'')?x:''}};
   for(const s of d.querySelectorAll('script[type="application/ld+json"]')){
     try{const r=findR(JSON.parse(s.textContent));if(r){
       const y=[].concat(r.recipeYield||[]).join(' ').match(/\d+/);
-      const u=(d.querySelector('link[rel=canonical]')||{}).href||'';
-      return{title:dec(r.name||''),servings:y?+y[0]:4,ing:[].concat(r.recipeIngredient||[]).map(dec).join('\n'),method:steps(r.recipeInstructions).map((x,i)=>(i+1)+'. '+dec(x)).join('\n'),src:u}}}catch(e){}
+      const cn=d.querySelector('link[rel=canonical]'),u=(cn&&abs(cn.getAttribute('href')))||base||'';
+      const im=[].concat(r.image||[])[0],iu=typeof im==='string'?im:((im&&(im.url||im.contentUrl))||'');
+      return{title:dec(r.name||''),servings:y?+y[0]:4,ing:[].concat(r.recipeIngredient||[]).map(dec).join('\n'),method:steps(r.recipeInstructions).map((x,i)=>(i+1)+'. '+dec(x)).join('\n'),src:u,imgUrl:iu?abs(iu):''}}}catch(e){}
   }return null;
+}
+async function fromUrl(u){
+  const P=window.RECIPE_PROXY,via=x=>P+(P.includes('?')?'&':'?')+'url='+encodeURIComponent(x);
+  let res;
+  try{res=await fetch(via(u))}catch(x){throw new Error('no connection')}
+  if(!res.ok)throw new Error(res.status===403||res.status===401?'the site blocked it':'error '+res.status);
+  const r=fromHtml(await res.text(),u);
+  if(!r||!r.title)return null;
+  if(r.imgUrl){try{const ir=await fetch(via(r.imgUrl));if(ir.ok)r.img=await shrink(await ir.blob())}catch(x){}}
+  return r;
 }
 async function inflate(u8,f){return new Uint8Array(await new Response(new Blob([u8]).stream().pipeThrough(new DecompressionStream(f))).arrayBuffer())}
 async function paprika(buf){
@@ -930,9 +943,22 @@ document.addEventListener('click',async e=>{
   else if(a==='xadd'){const i=$('#xa'),v=i.value.trim();if(v){db.collection('extras').add({text:v});i.value='';i.focus()}else sdOpen=!sdOpen}
   else if(a==='xdel')rm(id);
   else if(a==='clrp')shop().filter(i=>C[i.id]).forEach(i=>rm(i.id));
+  else if(a==='hurl'){
+    const u=(($('#hu')||{}).value||'').trim().replace(/^(?!https?:\/\/)(?=[\w-]+\.)/i,'https://');
+    if(!/^https?:\/\/\S+\.\S+$/i.test(u))msg='Paste the recipe\u2019s full web address first.';
+    else if(!window.RECIPE_PROXY)msg='Importing from a web address isn\u2019t set up yet.';
+    else{
+      b.textContent='Fetching\u2026';b.disabled=true;
+      try{
+        const r=await fromUrl(u);
+        if(!r)msg='That page doesn\u2019t include recipe data. Copy the recipe text and use \u201cPaste a recipe\u201d instead.';
+        else{resetForm();fimg=r.img||null;delete r.img;delete r.imgUrl;draft=r;edit='new';impm=null;msg=''}
+      }catch(x){msg='Couldn\u2019t open that page ('+x.message+'). Copy the recipe text and use \u201cPaste a recipe\u201d instead.'}
+    }
+  }
   else if(a==='html'){
     const raw=$('#h').value,r=fromHtml(raw);
-    if(/^\s*https?:\/\/\S+\s*$/.test(raw))msg='That\u2019s a web link, and the app can\u2019t open links. Open the page, copy its text (long-press the page, choose Select All, then Copy) and paste that here instead.';
+    if(/^\s*https?:\/\/\S+\s*$/.test(raw))msg='That\u2019s a web address. Paste it in the box above instead.';
     else if(r&&r.title){add(r);msg='Imported “'+r.title+'”.'}
     else if(!raw.trim())msg='Paste the page source or the page text first.';
     else msg='Couldn\u2019t find recipe data in that page. Copy just the recipe text and use “Paste a recipe” instead.';
@@ -1083,7 +1109,7 @@ document.addEventListener('touchstart',e=>{
 document.addEventListener('touchmove',e=>{if(!lp)return;const t=e.touches[0];if(Math.abs(t.clientX-lp.x)>10||Math.abs(t.clientY-lp.y)>10){clearTimeout(lp.t);lp=null}},{passive:true});
 ['touchend','touchcancel'].forEach(n=>document.addEventListener(n,()=>{if(lp){clearTimeout(lp.t);lp=null}if(lpF){swT=Date.now();lpF=false}}));
 document.addEventListener('contextmenu',e=>{const el=e.target.closest('.row[data-sw="shop"],.row.pr');if(el){e.preventDefault();lpAct(el)}});
-document.addEventListener('keydown',e=>{if(e.key==='Enter'&&(e.target.id==='xa'||e.target.id==='pa')){e.preventDefault();const b=document.querySelector('.addbar button');if(b)b.click()}});
+document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='hu'){e.preventDefault();const b=document.querySelector('[data-a="hurl"]');if(b)b.click();return}if(e.key==='Enter'&&(e.target.id==='xa'||e.target.id==='pa')){e.preventDefault();const b=document.querySelector('.addbar button');if(b)b.click()}});
 document.addEventListener('touchcancel',()=>swEnd(false));
 document.addEventListener('input',e=>{if(e.target.id==='pst')e.target.value='';if(e.target.tagName==='TEXTAREA')grow(e.target);if(e.target.id==='q'){q=e.target.value;panel();const l=$('#list');if(l)l.innerHTML=q.trim()?'':list()}else if(e.target.id==='rqi'){rq=e.target.value;$('#rl').innerHTML=rlist()}else if(e.target.id==='lkq'){$('#lkl').innerHTML=lkList(e.target.value)}else if(e.target.id==='fsq'){fsrch=e.target.value;$('#fsl').innerHTML=fsList()}else if(e.target.id==='eam'&&entO&&entO.num){const nv=qty(e.target.value),pv=$('#eprev');if(pv&&isFinite(nv)){const f=nv/entO.num;pv.textContent=Math.round(entO.k*f)+' kcal · Carbs '+Math.round(entO.c*f)+' g · Fat '+Math.round(entO.f*f)+' g · Protein '+Math.round(entO.p*f)+' g'}}else if(e.target.id==='afq'&&afo){afo.q=e.target.value;$('#afl').innerHTML=(afo.mode==='foods'?foodsList():afList())}});
 

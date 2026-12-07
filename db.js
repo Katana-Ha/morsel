@@ -5,7 +5,8 @@
 //
 // Local testing without Firebase: open http://localhost:<port>/?demo
 // (stores everything in this browser's localStorage only).
-import { firebaseConfig } from './firebase-config.js';
+import { firebaseConfig, recipeProxy } from './firebase-config.js';
+window.RECIPE_PROXY = window.RECIPE_PROXY || recipeProxy || '';
 
 const FB = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const configured = !!(firebaseConfig && firebaseConfig.apiKey && !/PASTE/.test(firebaseConfig.apiKey));

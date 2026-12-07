@@ -8,3 +8,7 @@ export const firebaseConfig = {
   messagingSenderId: "282313476145",
   appId: "1:282313476145:web:d37241b9890c7970176d10"
 };
+
+// Address of the Cloudflare Worker that fetches recipe pages (worker/recipe-fetch.js).
+// Leave empty until it's set up; "From a website" then asks for the page source instead.
+export const recipeProxy = "";
