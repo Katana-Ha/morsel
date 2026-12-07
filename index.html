@@ -102,6 +102,7 @@ select{width:100%;padding:10px;border:1px solid var(--bd);border-radius:8px;back
 .tc .m{color:#fff;opacity:.85}
 .tc button.b{color:var(--fg)}
 #md{display:none;position:fixed;inset:0;z-index:20;background:rgba(0,0,0,.45);align-items:center;justify-content:center;padding:20px}
+#md>.card{max-height:100%!important;overflow:auto;-webkit-overflow-scrolling:touch}
 #sr{display:none;position:fixed;left:0;right:0;z-index:9;background:var(--bg);border-top:1px solid var(--bd);overflow:auto;padding:12px 14px 2px}
 input,textarea{width:100%;padding:10px;border:1px solid var(--bd);border-radius:8px;background:var(--bg);color:var(--fg);font:inherit;margin:4px 0 8px}
 textarea{min-height:110px}
@@ -409,37 +410,53 @@ function foodSearch(q){
   return out.sort((a,b)=>b[0]-a[0]).slice(0,30).map(x=>x[1]);
 }
 const flMac=r=>`${r[1]} kcal · Carbs ${r[2]} g · Fat ${r[3]} g · Protein ${r[4]} g`;
-async function flLook(){
-  const box=$('#flr'),q=($('#fnm').value||'').trim();if(!box)return;
-  if(!q){box.innerHTML='<p class="m">Type a food name first, like “carrot” or “kumara”.</p>';return}
-  box.innerHTML='<p class="m">Searching…</p>';
-  try{await foodDB()}catch(e){box.innerHTML='<p class="m">Couldn’t load the food list. Check your connection and try again.</p>';return}
-  flHits=foodSearch(q);
-  box.innerHTML=flHits.length?`<div class="m" style="font-size:12px;margin:6px 0 2px">Tap a match (values per 100 g, from USDA):</div><div class="flres" style="max-height:240px;overflow:auto;border:1px solid var(--bd);border-radius:10px">${flHits.map(i=>{const r=FDB[i];return `<div data-a="flpick" data-id="${i}" style="padding:8px 10px;border-bottom:1px solid var(--bd);cursor:pointer"><div style="font-size:14px">${esc(r[0])}</div><div class="m" style="font-size:12px;margin:0">${flMac(r)}</div></div>`}).join('')}</div>`:`<p class="m">No matches for “${esc(q)}”. Try a simpler word, like “carrot” rather than “baby carrots”.</p>`;
+// Lookup panel state. c: 'f' = New food dialog, 'q' = Quick add. st: 'hits' | 'pick' | 'done' | 'msg'.
+let FL={c:null,st:null,q:'',i:null,txt:''};
+const FLID={f:{nm:'fnm',box:'flr',k:'fk',c:'fc',f:'ff',p:'fp'},q:{nm:'afn',box:'aflr',k:'afk',c:'afc',f:'aff',p:'afp'}};
+function flBox(c){
+  if(FL.c!==c||!FL.st)return '';
+  if(FL.st==='msg')return `<p class="m">${FL.txt}</p>`;
+  if(FL.st==='done')return `<p class="m" style="font-size:12px">${FL.txt}</p>`;
+  if(FL.st==='hits')return flHits.length?`<div class="m" style="font-size:12px;margin:6px 0 2px">Tap a match (values per 100 g, from USDA):</div><div style="max-height:240px;overflow:auto;border:1px solid var(--bd);border-radius:10px">${flHits.map(i=>{const r=FDB[i];return `<div data-a="flpick" data-c="${c}" data-id="${i}" style="padding:8px 10px;border-bottom:1px solid var(--bd);cursor:pointer"><div style="font-size:14px">${esc(r[0])}</div><div class="m" style="font-size:12px;margin:0">${flMac(r)}</div></div>`}).join('')}</div>`:`<p class="m">No matches for “${esc(FL.q)}”. Try a simpler word, like “carrot” rather than “baby carrots”.</p>`;
+  const i=FL.i,r=FDB[i],ps=(r[5]||'').split(';').filter(Boolean).map(x=>x.split('|'));
+  const btn=(g,u,l)=>`<button class="b" style="margin:0" data-a="flfill" data-c="${c}" data-id="${i}" data-g="${esc(g)}" data-u="${esc(u)}">${esc(l)}</button>`;
+  return `<div class="card" style="margin:8px 0;padding:10px"><b style="font-size:14px">${esc(r[0])}</b><div class="m" style="font-size:12px">${flMac(r)} per 100 g</div><div class="m" style="font-size:12px;margin-top:6px">${c==='q'?'How much did you have?':'Fill in the nutrition for:'}</div><div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:4px">${btn(100,'g','100 g')}${ps.map(([d,g])=>btn(g,flUnit(d,r[0]),d+' ('+g+' g)')).join('')}</div><div style="display:flex;gap:6px;align-items:center;margin-top:8px"><input id="flg${c}" type="number" inputmode="decimal" placeholder="Or grams, e.g. 150" style="flex:1;min-width:0;margin:0"><button class="b" style="margin:0" data-a="flgram" data-c="${c}" data-id="${i}">Use</button></div><button class="b" style="margin:8px 0 0" data-a="flook" data-c="${c}">← Other matches</button></div>`;
+}
+function flShow(c){const b=$('#'+FLID[c].box);if(b)b.innerHTML=flBox(c)}
+async function flLook(c){
+  c=c||'f';const q=(($('#'+FLID[c].nm)||{}).value||'').trim();FL.c=c;
+  if(!q){FL.st='msg';FL.txt='Type a food name first, like “carrot” or “kumara”.';flShow(c);return}
+  FL.st='msg';FL.txt='Searching…';flShow(c);
+  try{await foodDB()}catch(e){FL.txt='Couldn’t load the food list. Check your connection and try again.';flShow(c);return}
+  FL.q=q;flHits=foodSearch(q);FL.st='hits';flShow(c);
 }
 function flUnit(desc,name){
   let u=desc.replace(/^[\d.\/]+\s*/,'').trim();
   if(/^(extra small|small|medium|large|extra large|jumbo)$/i.test(u)){let n=name.split(',')[0].toLowerCase().trim();n=n.replace(/oes$/,'o').replace(/ies$/,'y').replace(/s$/,'');u=u+' '+n}
   return u||'item';
 }
-function flPick(i){
-  const r=FDB[+i],box=$('#flr');if(!r||!box)return;
-  const ps=(r[5]||'').split(';').filter(Boolean).map(x=>x.split('|'));
-  box.innerHTML=`<div class="card" style="margin:8px 0;padding:10px"><b style="font-size:14px">${esc(r[0])}</b><div class="m" style="font-size:12px">${flMac(r)} per 100 g</div><div class="m" style="font-size:12px;margin-top:6px">Fill in the nutrition for:</div><div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:4px"><button class="b" style="margin:0" data-a="flfill" data-id="${i}" data-g="100" data-u="g">100 g</button>${ps.map(([d,g])=>`<button class="b" style="margin:0" data-a="flfill" data-id="${i}" data-g="${esc(g)}" data-u="${esc(flUnit(d,r[0]))}">${esc(d)} (${esc(g)} g)</button>`).join('')}</div><button class="b" style="margin:8px 0 0" data-a="flook">← Other matches</button></div>`;
-}
-function flFill(i,g,u){
-  const r=FDB[+i];if(!r)return;g=+g||100;const f=g/100,v=x=>Math.round(x*f*10)/10;
+function flPick(c,i){if(!FDB||!FDB[+i])return;FL.c=c;FL.st='pick';FL.i=+i;flShow(c)}
+function flFill(c,i,g,u){
+  const r=FDB[+i];if(!r)return;g=+g||100;const f=g/100,v=x=>Math.round(x*f*10)/10,ids=FLID[c];
   const set=(id,x)=>{const e=$('#'+id);if(e)e.value=x};
-  if(!($('#fnm').value||'').trim())set('fnm',r[0]);
-  if(u==='g'){set('fam',100);set('fun','g')}else{set('fam',1);set('fun',u)}
-  set('fk',Math.round(r[1]*f));const ku=$('#fku');if(ku)ku.value='kcal';
-  set('fc',v(r[2]));set('ff',v(r[3]));set('fp',v(r[4]));
-  $('#flr').innerHTML=`<p class="m" style="font-size:12px">Filled in from USDA “${esc(r[0])}”${u==='g'?' per 100 g':' per '+esc(u)+' ('+g+' g)'}. Check and change anything before saving.</p>`;
+  const kc=Math.round(r[1]*f),per=u==='g'?(g===100?'100 g':g+' g'):'1 '+u+' ('+g+' g)';
+  set(ids.k,kc);set(ids.c,v(r[2]));set(ids.f,v(r[3]));set(ids.p,v(r[4]));
+  if(c==='f'){
+    if(!($('#fnm').value||'').trim())set('fnm',r[0]);
+    if(u==='g'){set('fam',g);set('fun','g')}else{set('fam',1);set('fun',u)}
+    const ku=$('#fku');if(ku)ku.value='kcal';
+  }else{
+    const nm=$('#afn');let t=(nm&&nm.value||'').trim();if(!t)t=r[0].split(',')[0];
+    if(!/\d/.test(t))t=t+', '+per;set('afn',t);
+    if(afo)Object.assign(afo,{name:t,kcal:kc,c:v(r[2]),f:v(r[3]),p:v(r[4])});
+  }
+  FL.st='done';FL.txt=`Filled in from USDA “${esc(r[0])}” for ${esc(per)}. Check and change anything before ${c==='q'?'adding':'saving'}.`;flShow(c);
 }
 function openFood(id){
+  FL={c:'f',st:null};
   const f=id?(DI[id]||{}):{unit:'g',ref:100};
   const n=(i,l,v)=>`<div style="flex:1;min-width:0"><div class="m" style="font-size:12px">${l}</div><input id="${i}" type="number" value="${esc(v==null?'':v)}"></div>`;
-  $('#md').innerHTML=`<div class="card" style="max-width:420px;width:100%;max-height:92%;overflow:auto"><b>${id?'Edit food':'New food'}</b><div class="m" style="margin-top:6px">Name</div><div style="display:flex;gap:8px;align-items:center"><input id="fnm" placeholder="e.g. Yoghurt" value="${esc(f.name||'')}" style="flex:1;min-width:0"><button class="b" style="margin:0;flex:none" data-a="flook">Look up</button></div><div id="flr"></div><div class="m">Manufacturer (optional)</div><input id="fbr" placeholder="e.g. Kalo" value="${esc(f.brand||'')}"><div class="m">The nutrition below is for</div><div style="display:flex;gap:8px"><input id="fam" type="number" value="${esc(f.ref||100)}" style="flex:1"><input id="fun" list="units" value="${esc(f.unit||'g')}" placeholder="g, ml, or e.g. egg" style="flex:1"><datalist id="units"><option>g</option><option>ml</option><option>egg</option><option>slice</option><option>item</option><option>scoop</option></datalist></div><div style="display:flex;gap:8px;margin-top:6px"><div style="flex:1;min-width:0"><div class="m" style="font-size:12px">Calories</div><div style="display:flex;gap:4px"><input id="fk" type="number" value="${esc(f.kcal==null?'':f.kcal)}" style="flex:1;min-width:0"><select id="fku" style="width:74px;flex:none"><option>kcal</option><option>kJ</option></select></div></div>${n('fc','Carbs g',f.c)}</div><div style="display:flex;gap:8px;margin-top:6px">${n('ff','Fat g',f.f)}${n('fp','Protein g',f.p)}</div><div style="margin-top:10px"><button class="b p" data-a="fsv" data-id="${id||''}">Save</button><button class="b" data-a="tx">Cancel</button>${id?`<button class="b" data-a="fdel" data-id="${id}">Delete</button>`:''}</div></div>`;
+  $('#md').innerHTML=`<div class="card" style="max-width:420px;width:100%;max-height:92%;overflow:auto"><b>${id?'Edit food':'New food'}</b><div class="m" style="margin-top:6px">Name</div><div style="display:flex;gap:8px;align-items:center"><input id="fnm" placeholder="e.g. Yoghurt" value="${esc(f.name||'')}" style="flex:1;min-width:0"><button class="b" style="margin:0;flex:none" data-a="flook" data-c="f">Look up</button></div><div id="flr"></div><div class="m">Manufacturer (optional)</div><input id="fbr" placeholder="e.g. Kalo" value="${esc(f.brand||'')}"><div class="m">The nutrition below is for</div><div style="display:flex;gap:8px"><input id="fam" type="number" value="${esc(f.ref||100)}" style="flex:1"><input id="fun" list="units" value="${esc(f.unit||'g')}" placeholder="g, ml, or e.g. egg" style="flex:1"><datalist id="units"><option>g</option><option>ml</option><option>egg</option><option>slice</option><option>item</option><option>scoop</option></datalist></div><div style="display:flex;gap:8px;margin-top:6px"><div style="flex:1;min-width:0"><div class="m" style="font-size:12px">Calories</div><div style="display:flex;gap:4px"><input id="fk" type="number" value="${esc(f.kcal==null?'':f.kcal)}" style="flex:1;min-width:0"><select id="fku" style="width:74px;flex:none"><option>kcal</option><option>kJ</option></select></div></div>${n('fc','Carbs g',f.c)}</div><div style="display:flex;gap:8px;margin-top:6px">${n('ff','Fat g',f.f)}${n('fp','Protein g',f.p)}</div><div style="margin-top:10px"><button class="b p" data-a="fsv" data-id="${id||''}">Save</button><button class="b" data-a="tx">Cancel</button>${id?`<button class="b" data-a="fdel" data-id="${id}">Delete</button>`:''}</div></div>`;
   $('#md').style.display='flex';
 }
 function dayVn(){
@@ -524,7 +541,7 @@ function addVn(){
   let h=`<button class="b" data-a="afback">← Back</button><h2 style="margin:12px 0 6px">Add food</h2><div class="m">Meal</div><select id="afm">${M6.map(([k,l])=>`<option value="${k}"${k===a.meal?' selected':''}>${l}</option>`).join('')}</select><div style="display:flex;gap:6px;margin:4px 0 10px">${md.map(([k,l])=>`<button class="b${a.mode===k?' p':''}" data-a="afmode" data-id="${k}" style="margin:0;flex:1;padding:8px 2px;font-size:13px">${l}</button>`).join('')}</div>`;
   if(a.mode==='quick'){
     const rec=recentFoods();
-    h+=`<input id="afn" placeholder="What did you eat? e.g. 2 slices toast with butter" value="${esc(a.name)}"><div style="display:flex;gap:8px;margin-top:10px">${[['afk','Calories',a.kcal],['afc','Carbs g',a.c],['aff','Fat g',a.f],['afp','Protein g',a.p]].map(([id,l,v])=>`<div style="flex:1;min-width:0"><div class="m" style="font-size:12px">${l}</div><input id="${id}" type="number" value="${esc(v)}"></div>`).join('')}</div>`+errp+`<button class="b p" data-a="afadd" style="margin:10px 0">Add to ${esc(ml)}</button>`;
+    h+=`<div style="display:flex;gap:8px;align-items:center"><input id="afn" placeholder="What did you eat? e.g. 2 slices toast with butter" value="${esc(a.name)}" style="flex:1;min-width:0"><button class="b" style="margin:0;flex:none" data-a="flook" data-c="q">Look up</button></div><div id="aflr">${flBox('q')}</div><div style="display:flex;gap:8px;margin-top:10px">${[['afk','Calories',a.kcal],['afc','Carbs g',a.c],['aff','Fat g',a.f],['afp','Protein g',a.p]].map(([id,l,v])=>`<div style="flex:1;min-width:0"><div class="m" style="font-size:12px">${l}</div><input id="${id}" type="number" value="${esc(v)}"></div>`).join('')}</div>`+errp+`<button class="b p" data-a="afadd" style="margin:10px 0">Add to ${esc(ml)}</button>`;
     if(rec.length)h+='<div class="m" style="margin:14px 0 4px">Recent</div>'+rec.map(e=>`<div class="card rc" data-a="afrec" data-id="${e.id}"><b>${esc(e.name)}</b><div class="m" style="font-size:12px">${rn(e.kcal)} kcal</div></div>`).join('');
   }else if(a.mode==='recipe'){
     const r=RC[a.rid],port=qty(String(a.port))||0;
@@ -856,9 +873,10 @@ document.addEventListener('click',async e=>{
   else if(a==='mpick'){snapAf();afo.mid=id}
   else if(a==='mdel'){const m=DI[id]||{};$('#md').innerHTML=`<div class="card" style="max-width:320px;width:100%"><b>Delete this saved meal?</b><p class="m">“${esc(m.name)}” will be removed from your saved meals. Meals already in your diary are not affected.</p><button class="b p" style="background:#b91c1c;border-color:#b91c1c" data-a="mdelgo" data-id="${id}">Delete</button><button class="b" data-a="tx">Cancel</button></div>`;$('#md').style.display='flex'}
   else if(a==='mdelgo'){db.doc('data/users/'+uid+'/'+id).delete();if(afo&&afo.mid===id)afo.mid=null;$('#md').style.display='none'}
-  else if(a==='flook'){await flLook();return}
-  else if(a==='flpick'){flPick(id);return}
-  else if(a==='flfill'){flFill(id,b.dataset.g,b.dataset.u);return}
+  else if(a==='flook'){await flLook(b.dataset.c);return}
+  else if(a==='flpick'){flPick(b.dataset.c,id);return}
+  else if(a==='flfill'){flFill(b.dataset.c,id,b.dataset.g,b.dataset.u);return}
+  else if(a==='flgram'){const g=qty(($('#flg'+b.dataset.c)||{}).value||'');if(g>0)flFill(b.dataset.c,id,g,'g');return}
   else if(a==='fnew'){snapAf();openFood('')}
   else if(a==='fed'){snapAf();openFood(id)}
   else if(a==='fsv'){
@@ -908,7 +926,7 @@ document.addEventListener('click',async e=>{
   else if(a==='dback')dview=null;
   else if(a==='dadd'){afo={meal:id,mode:'foods',name:'',kcal:'',c:'',f:'',p:'',q:'',rid:null,port:'1',err:'',busy:false,from:b.dataset.from||null};dview='add'}
   else if(a==='afback'){const f=afo&&afo.from;afo=null;dview=f||null}
-  else if(a==='afmode'){snapAf();afo.mode=id}
+  else if(a==='afmode'){snapAf();afo.mode=id;if(FL.c==='q')FL.st=null}
   else if(a==='afpick'){snapAf();afo.rid=id;afo.port='1';toTop()}
   else if(a==='afrec'){snapAf();const e=DI[id];if(e){afo.name=e.name;afo.kcal=rn(e.kcal);afo.c=rn(e.c);afo.f=rn(e.f);afo.p=rn(e.p);toTop()}}
   else if(a==='afadd'){
@@ -1133,6 +1151,14 @@ function fit(){
   sr.style.maxHeight=Math.max(120,vh-(kb?0:nv.offsetHeight)-bar.offsetHeight-60)+'px';
   sc.style.transform=(kb&&top>0)?'translateY('+top+'px)':'';
   if(window.scrollY)window.scrollTo(0,0);
+  const md=$('#md');if(md){md.style.top=(vv?vv.offsetTop:0)+'px';md.style.bottom='auto';md.style.height=vh+'px'}
+}
+// When typing in a popup, scroll its card so the box being typed in sits in view above the keyboard.
+function mdReveal(){
+  const ae=document.activeElement,md=$('#md');if(!ae||!md||!md.contains(ae)||!/INPUT|TEXTAREA|SELECT/.test(ae.tagName))return;
+  const card=ae.closest('.card');if(!card)return;
+  const cr=card.getBoundingClientRect(),er=ae.getBoundingClientRect();
+  if(er.top<cr.top+8||er.bottom>cr.bottom-8)card.scrollTop+=er.top-cr.top-(cr.height-er.height)/3;
 }
 function fit2(){
   const vv=window.visualViewport,app=$('#app'),nv=$('#nav'),bar=$('#bar'),sr=$('#sr');
@@ -1168,7 +1194,7 @@ function panel(){
   if(on){const lh=list();sr.innerHTML=/No recipes yet/.test(lh)?'<p class="m">No matching recipes.</p>':lh;fit()}
 }
 if(window.visualViewport){visualViewport.addEventListener('resize',fit);visualViewport.addEventListener('scroll',fit)}
-document.addEventListener('focusin',()=>{setTimeout(fit,50);setTimeout(fit,300)});
+document.addEventListener('focusin',()=>{setTimeout(fit,50);setTimeout(()=>{fit();mdReveal()},300);setTimeout(mdReveal,600)});
 document.addEventListener('focusout',()=>setTimeout(fit,50));
 window.addEventListener('scroll',fit);
 let sw=null,swT=0;
@@ -1218,7 +1244,7 @@ document.addEventListener('touchstart',e=>{
 document.addEventListener('touchmove',e=>{if(!lp)return;const t=e.touches[0];if(Math.abs(t.clientX-lp.x)>10||Math.abs(t.clientY-lp.y)>10){clearTimeout(lp.t);lp=null}},{passive:true});
 ['touchend','touchcancel'].forEach(n=>document.addEventListener(n,()=>{if(lp){clearTimeout(lp.t);lp=null}if(lpF){swT=Date.now();lpF=false}}));
 document.addEventListener('contextmenu',e=>{const el=e.target.closest('.row[data-sw="shop"],.row.pr');if(el){e.preventDefault();lpAct(el)}});
-document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='fnm'){e.preventDefault();flLook();return}if(e.key==='Enter'&&e.target.id==='hu'){e.preventDefault();const b=document.querySelector('[data-a="hurl"]');if(b)b.click();return}if(e.key==='Enter'&&(e.target.id==='xa'||e.target.id==='pa')){e.preventDefault();const b=document.querySelector('.addbar button');if(b)b.click()}});
+document.addEventListener('keydown',e=>{if(e.key==='Enter'&&(e.target.id==='fnm'||e.target.id==='afn')){e.preventDefault();flLook(e.target.id==='afn'?'q':'f');return}if(e.key==='Enter'&&/^flg[fq]$/.test(e.target.id)){e.preventDefault();const b=e.target.parentNode.querySelector('[data-a="flgram"]');if(b)b.click();return}if(e.key==='Enter'&&e.target.id==='hu'){e.preventDefault();const b=document.querySelector('[data-a="hurl"]');if(b)b.click();return}if(e.key==='Enter'&&(e.target.id==='xa'||e.target.id==='pa')){e.preventDefault();const b=document.querySelector('.addbar button');if(b)b.click()}});
 document.addEventListener('touchcancel',()=>swEnd(false));
 document.addEventListener('input',e=>{if(e.target.id==='pst')e.target.value='';if(e.target.tagName==='TEXTAREA')grow(e.target);if(e.target.id==='q'){q=e.target.value;panel();const l=$('#list');if(l)l.innerHTML=q.trim()?'':list()}else if(e.target.id==='rqi'){rq=e.target.value;$('#rl').innerHTML=rlist()}else if(e.target.id==='lkq'){$('#lkl').innerHTML=lkList(e.target.value)}else if(e.target.id==='fsq'){fsrch=e.target.value;$('#fsl').innerHTML=fsList()}else if(e.target.id==='eam'&&entO&&entO.num){const nv=qty(e.target.value),pv=$('#eprev');if(pv&&isFinite(nv)){const f=nv/entO.num;pv.textContent=Math.round(entO.k*f)+' kcal · Carbs '+Math.round(entO.c*f)+' g · Fat '+Math.round(entO.f*f)+' g · Protein '+Math.round(entO.p*f)+' g'}}else if(e.target.id==='afq'&&afo){afo.q=e.target.value;$('#afl').innerHTML=(afo.mode==='foods'?foodsList():afList())}});
 
