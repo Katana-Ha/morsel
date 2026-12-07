@@ -1,6 +1,6 @@
 {
-  "name": "Recipe Box",
-  "short_name": "Recipe Box",
+  "name": "Morsel",
+  "short_name": "Morsel",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

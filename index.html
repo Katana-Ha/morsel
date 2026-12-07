@@ -1,13 +1,13 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Recipe Box</title>
+<title>Morsel</title>
 <meta name="theme-color" content="#faf7f2" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#1c1917" media="(prefers-color-scheme: dark)">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<meta name="apple-mobile-web-app-title" content="Recipe Box">
+<meta name="apple-mobile-web-app-title" content="Morsel">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="icon" type="image/png" href="icons/icon-192.png">
@@ -201,9 +201,9 @@ function R(force){
   document.querySelector('main').classList.toggle('wide',!!(db&&!edit&&!pick&&vw&&RC[vw]));
 }
 function authV(){
-  const box=(t,b)=>`<div class="card" style="margin-top:48px;text-align:center;padding:24px 16px"><h1 style="margin:0 0 6px">Recipe Box</h1><p class="m" style="margin:0 0 16px">${t}</p>${b||''}</div>`;
+  const box=(t,b)=>`<div class="card" style="margin-top:48px;text-align:center;padding:24px 16px"><h1 style="margin:0 0 6px">Morsel</h1><p class="m" style="margin:0 0 16px">${t}</p>${b||''}</div>`;
   if(ready==='signin')return box('Sign in to see your recipes, shopping list and diary.','<button class="b p" data-a="signin" style="font-size:16px;padding:12px 20px">Sign in with Google</button>');
-  if(ready==='denied')return box(esc(who||'This account')+' doesn’t have access to this Recipe Box.','<button class="b" data-a="signout">Sign out and try another account</button>');
+  if(ready==='denied')return box(esc(who||'This account')+' doesn’t have access to Morsel.','<button class="b" data-a="signout">Sign out and try another account</button>');
   if(ready==='setup')return box('Firebase isn’t set up yet. Fill in firebase-config.js.');
   if(ready==='offline')return box('Couldn’t load. Check your internet connection and reopen the app.');
   return box('Connecting…');
@@ -939,7 +939,7 @@ document.addEventListener('click',async e=>{
   }
   else if(a==='mig'){local().forEach(add);msg='Copied '+local().length+' recipes.'}
   else if(a==='bak'){
-    try{await saveFile('recipe-box-backup-'+ymd(new Date())+'.json',JSON.stringify(buildBackup(),null,1));msg='Backup saved.'}catch(x){msg=(x&&x.name==='AbortError')?'':'Couldn\u2019t save the backup.'}
+    try{await saveFile('morsel-backup-'+ymd(new Date())+'.json',JSON.stringify(buildBackup(),null,1));msg='Backup saved.'}catch(x){msg=(x&&x.name==='AbortError')?'':'Couldn\u2019t save the backup.'}
   }
   }catch(x){err=x.message||'Something went wrong.'}
   R(true);
