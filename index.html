@@ -105,6 +105,7 @@ select{width:100%;padding:10px;border:1px solid var(--bd);border-radius:8px;back
 .card.mty{display:flex;align-items:center;justify-content:space-between;padding-top:6px;padding-bottom:6px}
 .card.mty b{font-weight:500;color:var(--mut)}
 .card.mty .pl{width:30px;height:30px}.card.mty .pl svg{width:16px;height:16px}
+#stb{position:fixed;top:0;left:0;right:0;height:env(safe-area-inset-top,0px);background:var(--bg);z-index:25;pointer-events:none}
 #md>.card{max-height:100%!important;overflow:auto;-webkit-overflow-scrolling:touch}
 #sr{display:none;position:fixed;left:0;right:0;z-index:9;background:var(--bg);border-top:1px solid var(--bd);overflow:auto;padding:12px 14px 2px}
 input,textarea{width:100%;padding:10px;border:1px solid var(--bd);border-radius:8px;background:var(--bg);color:var(--fg);font:inherit;margin:4px 0 8px}
@@ -131,7 +132,7 @@ label.t input{width:22px;height:22px;margin:0}
 <div id="tmr"></div><div id="v"></div>
 </main></div>
 <div id="sr"></div><div id="bar"></div><nav id="nav"></nav></div>
-<div id="md"></div>
+<div id="md"></div><div id="stb"></div>
 <script>
 const U={g:'g',kg:'kg',ml:'ml',l:'l',tsp:'tsp',tbsp:'tbsp',cup:'cup',cups:'cup',oz:'oz',lb:'lb',lbs:'lb',can:'can',cans:'can',clove:'clove',cloves:'clove'};
 let db=null,dl=null,ready=false,err='',tab=(()=>{try{return localStorage.getItem('rbstart')||'recipes'}catch(e){return 'recipes'}})(),edit=null,q='',msg='',bad='',vw=null;
@@ -1157,7 +1158,7 @@ function fit(){
   sr.style.maxHeight=Math.max(120,vh-(kb?0:nv.offsetHeight)-bar.offsetHeight-60)+'px';
   sc.style.transform=(kb&&top>0)?'translateY('+top+'px)':'';
   if(window.scrollY)window.scrollTo(0,0);
-  const md=$('#md');if(md){md.style.top=(vv?vv.offsetTop:0)+'px';md.style.bottom='auto';md.style.height=vh+'px'}
+  const md=$('#md');if(md){const o=vv?vv.offsetTop:0;md.style.top='calc(env(safe-area-inset-top,0px) + '+o+'px)';md.style.bottom='auto';md.style.height='calc('+vh+'px - env(safe-area-inset-top,0px))'}
 }
 // When typing in a popup, scroll its card so the box being typed in sits in view above the keyboard.
 function mdReveal(){
@@ -1252,15 +1253,9 @@ document.addEventListener('touchmove',e=>{if(!lp)return;const t=e.touches[0];if(
 document.addEventListener('contextmenu',e=>{const el=e.target.closest('.row[data-sw="shop"],.row.pr');if(el){e.preventDefault();lpAct(el)}});
 document.addEventListener('keydown',e=>{if(e.key==='Enter'&&(e.target.id==='fnm'||e.target.id==='afn')){e.preventDefault();flLook(e.target.id==='afn'?'q':'f');return}if(e.key==='Enter'&&/^flg[fq]$/.test(e.target.id)){e.preventDefault();const b=e.target.parentNode.querySelector('[data-a="flgram"]');if(b)b.click();return}if(e.key==='Enter'&&e.target.id==='hu'){e.preventDefault();const b=document.querySelector('[data-a="hurl"]');if(b)b.click();return}if(e.key==='Enter'&&(e.target.id==='xa'||e.target.id==='pa')){e.preventDefault();const b=document.querySelector('.addbar button');if(b)b.click()}});
 document.addEventListener('touchcancel',()=>swEnd(false));
-// Safari tints the status bar to match the popup's dark backdrop and may not undo it on close,
-// so set theme-color to the dimmed shade while a popup is open and restore it afterwards.
-(()=>{
-  const md=$('#md'),ms=[...document.querySelectorAll('meta[name="theme-color"]')];if(!md||!ms.length)return;
-  ms.forEach(m=>m.dataset.base=m.content);
-  const dim=h=>{const n=parseInt(h.slice(1),16);return '#'+[16,8,0].map(k=>Math.round(((n>>k)&255)*.55).toString(16).padStart(2,'0')).join('')};
-  let open=null;
-  new MutationObserver(()=>{const o=md.style.display!=='none'&&md.style.display!=='';if(o===open)return;open=o;
-    ms.forEach(m=>{m.content=o?dim(m.dataset.base):m.dataset.base})}).observe(md,{attributes:true,attributeFilter:['style']});
+// Home Screen app: iOS can leave the status bar strip dark after a popup closes, so repaint it.
+(()=>{const md=$('#md'),st=$('#stb');if(!md||!st)return;let was=false;
+  new MutationObserver(()=>{const o=md.style.display==='flex';if(was&&!o){st.style.opacity='.99';requestAnimationFrame(()=>requestAnimationFrame(()=>{st.style.opacity=''}))}was=o}).observe(md,{attributes:true,attributeFilter:['style']});
 })();
 document.addEventListener('input',e=>{
   if(e.target.id!=='afg'||!afo||!afo.lk||!FDB)return;
