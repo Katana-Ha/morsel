@@ -26,12 +26,12 @@ In Shortcuts, tap **+** and name the shortcut **Morsel calories**. Add these act
    - Add two **Text** fields:
      - `grant_type` = `refresh_token`
      - `refresh_token` = the **Text** variable from step 1.
-3. **Get Dictionary Value**: Get **Value** for `id_token` in **Contents of URL**.
-4. **Set Variable**: name it `Token`.
-5. **Get Dictionary Value**: Get **Value** for `user_id` in **Contents of URL** from step 2. Long-press the input to pick the step 2 result.
-6. **Set Variable**: name it `Uid`.
+3. **Set Variable**: name it `Auth`.
+4. **Get Dictionary Value**: Get **Value** for `id_token` in **Auth**. Then add **Set Variable**: name it `Token`.
+5. **Get Dictionary Value**: Get **Value** for `user_id` in **Auth**. Make sure it says **Auth**, not Token. Then add **Set Variable**: name it `Uid`.
+6. (Nothing to add for this step. Steps 4 and 5 already include the Set Variable actions.)
 7. **Get Contents of URL**
-   - URL: `https://firestore.googleapis.com/v1/projects/recipefoodlogginggroceriesapp/databases/(default)/documents/data/users/`, then the **Uid** variable, then `/watch`.
+   - URL: `https://firestore.googleapis.com/v1/projects/recipefoodlogginggroceriesapp/databases/(default)/documents/data/users/`, then the **Uid** variable, then `/watch`. There are no spaces anywhere in the URL.
    - Method: **GET**.
    - Add a header:
      - Key: `Authorization`
@@ -58,7 +58,7 @@ Tap the **ⓘ** button at the bottom, or the shortcut name at the top, and turn 
 
 Make a new shortcut named **Morsel shopping**.
 
-1. Add steps 1 to 4 from **Morsel calories**: the access code **Text**, **Get Contents of URL** for the token, **Get Dictionary Value** for `id_token`, and **Set Variable** `Token`. You can copy them across.
+1. Add steps 1 to 4 from **Morsel calories**: the access code **Text**, **Get Contents of URL** for the token, **Set Variable** `Auth`, then **Get Dictionary Value** for `id_token` in Auth and **Set Variable** `Token`. You can copy them across.
 2. **Get Contents of URL**
    - URL: `https://firestore.googleapis.com/v1/projects/recipefoodlogginggroceriesapp/databases/(default)/documents/settings/watchshop`
    - Method: **GET**.
@@ -96,6 +96,16 @@ Turn on **Show on Apple Watch** for this shortcut too.
 - On the watch, open the **Shortcuts** app to run either shortcut.
 - To add one to a watch face: press and hold the face, tap **Edit**, swipe to the complications, tap one, choose **Shortcuts**, then choose **Morsel calories**.
 - Watch faces can't show the calorie number directly, so the complication shows a Shortcuts icon. Tap it to see the number.
+
+## If you get "No value was found for dictionary key 'fields'"
+
+This means Morsel's data server sent back an error instead of your data. To see the error, add a **Quick Look** action straight after the **Get Contents of URL** step that reads the data, then run the shortcut:
+
+- **NOT_FOUND**: Morsel hasn't saved the summary yet. Open Morsel on your iPhone, close it completely and reopen it so it loads the latest version, then wait a few seconds. For the shopping list, tick or add any item once.
+- **PERMISSION_DENIED** or **UNAUTHENTICATED**: the Token or Uid is wrong. Check that steps 4 and 5 read from **Auth**, and that there's a space after `Bearer`.
+- **INVALID_ARGUMENT** or **Invalid path**: the Uid is empty, so the URL contains `users//watch`. Check step 5.
+
+Remove the Quick Look once it works.
 
 ## How it works and limits
 
