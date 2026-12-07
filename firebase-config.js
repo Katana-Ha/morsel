@@ -1,11 +1,10 @@
-// Paste your web app's config from the Firebase console:
-// Project settings → General → Your apps → (web app) → SDK setup and configuration → Config.
+// Web app config from the Firebase console (Project settings → Your apps).
 // These values are not secret. Who can read or write data is controlled by the Firestore rules.
 export const firebaseConfig = {
-  apiKey: "PASTE_API_KEY",
-  authDomain: "",
-  projectId: "",
-  storageBucket: "",
-  messagingSenderId: "",
-  appId: ""
+  apiKey: "AIzaSyAL8q6zsXIHjBFjcCW4Tg2YIIWYtMapOKw",
+  authDomain: "recipefoodlogginggroceriesapp.firebaseapp.com",
+  projectId: "recipefoodlogginggroceriesapp",
+  storageBucket: "recipefoodlogginggroceriesapp.firebasestorage.app",
+  messagingSenderId: "282313476145",
+  appId: "1:282313476145:web:d37241b9890c7970176d10"
 };
