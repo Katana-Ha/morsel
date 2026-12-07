@@ -1,0 +1,7 @@
+# Personal data and private config: never publish
+recipe-box-backup-*.json
+*.paprikarecipes
+firestore.rules
+# Old artifact version (reference only)
+recipe-box-sync.html
+.claude/
