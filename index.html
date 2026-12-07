@@ -49,6 +49,12 @@ html,body{height:100%;overflow:hidden;overscroll-behavior:none}
 .swd{position:relative;touch-action:pan-y}
 .swd::after{content:'Delete';display:none;position:absolute;top:0;bottom:0;right:-110px;width:110px;background:#b91c1c;color:#fff;align-items:center;justify-content:center;font-size:14px;border-radius:12px}
 .swd.on::after{display:flex}
+.swe{position:relative;touch-action:pan-y}
+.swe::after{content:'Delete';display:none;position:absolute;top:0;bottom:0;right:-110px;width:110px;background:#b91c1c;color:#fff;align-items:center;justify-content:center;font-size:14px;border-radius:12px}
+.swe.on::after{display:flex}
+#undo{position:fixed;left:12px;right:12px;bottom:calc(env(safe-area-inset-bottom,0px) + 78px);z-index:15;display:none;align-items:center;gap:10px;background:#1f2937;color:#fff;border-radius:12px;padding:10px 14px;font-size:15px;box-shadow:0 4px 14px rgba(0,0,0,.25);max-width:520px;margin:0 auto}
+#undo span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#undo button{background:none;border:0;color:#fbbf24;font:inherit;font-weight:700;padding:4px 6px;cursor:pointer}
 #bar{position:fixed;left:0;right:0;z-index:11;padding:8px 12px;background:var(--card);background:color-mix(in srgb,var(--card) 82%,transparent);-webkit-backdrop-filter:saturate(180%) blur(20px);backdrop-filter:saturate(180%) blur(20px)}
 #bar:empty{display:none}
 .kb nav{display:none}
@@ -618,7 +624,7 @@ function openFood(id,preName){
 }
 function dayVn(){
   const k=dmeal,l=(M6.find(m=>m[0]===k)||M6[0])[1],es=dents(ddate,k);
-  const row=e=>`<div class="row pr" style="align-items:flex-start"><div data-a="eopen" data-id="${e.id}" style="flex:1;min-width:0;cursor:pointer"><div>${esc(e.name)}${brandOf(e)?`<span class="br" style="font-size:11px;color:var(--ac);margin-left:6px;font-weight:500">${esc(brandOf(e))}</span>`:''}${e.qty?` <span class="m">· ${esc(e.qty)}</span>`:''}</div><div class="m" style="font-size:12px">Carbs ${rn(e.c)} g · Fat ${rn(e.f)} g · Protein ${rn(e.p)} g</div></div><span class="m" style="flex:none;white-space:nowrap">${rn(e.kcal)} kcal</span><button class="b" data-a="dedel" data-id="${e.id}" aria-label="Remove">✕</button></div>`;
+  const row=e=>`<div class="row pr swe" data-sw="entry" data-id="${e.id}" style="align-items:flex-start"><div data-a="eopen" data-id="${e.id}" style="flex:1;min-width:0;cursor:pointer"><div>${esc(e.name)}${brandOf(e)?`<span class="br" style="font-size:11px;color:var(--ac);margin-left:6px;font-weight:500">${esc(brandOf(e))}</span>`:''}${e.qty?` <span class="m">· ${esc(e.qty)}</span>`:''}</div><div class="m" style="font-size:12px">Carbs ${rn(e.c)} g · Fat ${rn(e.f)} g · Protein ${rn(e.p)} g</div></div><span class="m" style="flex:none;white-space:nowrap">${rn(e.kcal)} kcal</span><button class="b" data-a="dedel" data-id="${e.id}" aria-label="Remove">✕</button></div>`;
   return `<button class="b" data-a="dback">← Back</button><div style="display:flex;align-items:center;justify-content:space-between;margin:12px 0 2px"><h2 style="margin:0">${l}</h2><button class="pl" style="width:36px;height:36px" data-a="dadd" data-id="${k}" data-from="meal" aria-label="Add food">${PLUSS}</button></div><div class="m">${esc(dlabel(ddate))}</div><div class="m" style="font-size:12px;margin:2px 0 10px">${esc(msum(dsum(es)))}</div><div class="card">${es.length?es.map(row).join(''):'<p class="m" style="margin:0">Nothing added.</p>'}</div>${es.length?'<button class="b" data-a="msave">Save as meal</button>':''}`;
 }
 function toTop(){setTimeout(()=>{const s=$('#sc');if(s)s.scrollTop=0},30)}
@@ -828,6 +834,18 @@ function week1(){
   <input class="n" type="number" min="1" value="${esc(r.want)}" data-a="want" data-id="${r.id}">
   </div>`}).join('');
 }
+// Diary entry delete with a few seconds to undo it.
+let undoE=null,undoT=0;
+function delEntry(id){
+  const e=DI[id];if(!e||!uid)return;
+  undoE={id,u:uid,d:JSON.parse(JSON.stringify(e))};
+  delete DI[id];db.doc('data/users/'+uid+'/'+id).delete();R(true);
+  let t=$('#undo');if(!t){t=document.createElement('div');t.id='undo';document.body.appendChild(t)}
+  t.innerHTML=`<span>Removed ${esc(e.name||'item')}</span><button data-a="undo">Undo</button>`;t.style.display='flex';
+  clearTimeout(undoT);undoT=setTimeout(hideUndo,6000);
+}
+function hideUndo(){clearTimeout(undoT);undoE=null;const t=$('#undo');if(t)t.style.display='none'}
+function undoDel(){const u=undoE;hideUndo();if(!u||u.u!==uid)return;DI[u.id]=u.d;db.doc('data/users/'+u.u+'/'+u.id).set(u.d);R(true)}
 function rm(id){
   const it=shop().find(x=>x.id===id);if(!it)return;
   (it.x||[]).forEach(k=>db.doc('extras/'+k).delete());
@@ -1110,7 +1128,8 @@ document.addEventListener('click',async e=>{
       setTimeout(()=>{dmsg='';R()},2500);
     }
   }
-  else if(a==='dedel')db.doc('data/users/'+uid+'/'+id).delete();
+  else if(a==='dedel')delEntry(id);
+  else if(a==='undo'){undoDel();return}
   else if(a==='tsv'){
     if(uid){const k=+$('#tk').value||2000,c=+$('#tc').value||0,f=+$('#tf').value||0,p=+$('#tp').value||0;await db.doc('data/users/'+uid+'/targets').set({k:'targets',kcal:k,c,f,p});msg=(c+f+p===100)?'Saved.':'Saved. The percentages add up to '+(c+f+p)+', not 100.'}
     else msg='Sign in to save your targets.';
@@ -1390,7 +1409,7 @@ function swEnd(act){
   if(!sw)return;const s=sw;sw=null;if(!s.h)return;swT=Date.now();
   s.el.style.transition='transform .2s';s.el.style.transform='';
   setTimeout(()=>{s.el.classList.remove('on');s.el.style.transition=''},220);
-  if(act&&s.dx<-90){const id=s.el.dataset.id;if(s.el.dataset.sw==='recipe')askDel(id);else{rm(id);R(true)}}
+  if(act&&s.dx<-90){const id=s.el.dataset.id;if(s.el.dataset.sw==='recipe')askDel(id);else if(s.el.dataset.sw==='entry')delEntry(id);else{rm(id);R(true)}}
 }
 document.addEventListener('touchend',()=>swEnd(true));
 document.addEventListener('mousedown',e=>{if(e.target.closest('.sx'))e.preventDefault()});
