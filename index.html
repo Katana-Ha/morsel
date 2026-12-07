@@ -215,6 +215,7 @@ function R(force){
   let h='';
   if(!db)h=authV();
   else if(edit)h=nc?ncV():form();
+  else if(nc&&nc.rv&&RC[nc.rv])h=ncV();
   else if(impm)h=impV();
   else if(rch)h=rchV();
   else if(sl)h=sl==='choose'?slV():lpV();
@@ -536,14 +537,15 @@ function ncAuto(row){
   else row.sel='';
   row.amt=ncDef(row.p,row.sel);
 }
-async function ncStart(){
-  snapForm();
+async function ncStart(rid){
+  const rv=rid&&RC[rid]?rid:null,src=rv?RC[rv]:fv;
+  if(!rv)snapForm();
   let off=false;try{await foodDB()}catch(e){off=true}
-  const ing=(fv&&fv.ing)||'';
+  const ing=((rv?src:fv)||{}).ing||'';
   const lines=expandLines(ing.split('\n').map(x=>x.trim()).filter(Boolean),0).filter(x=>!/:\s*$/.test(x)&&/[a-z]/i.test(x));
-  const prev=fnsel||((edit&&edit!=='new'&&RC[edit]&&RC[edit].nutSel)||[]);
+  const prev=rv?(src.nutSel||[]):fnsel||((edit&&edit!=='new'&&RC[edit]&&RC[edit].nutSel)||[]);
   const ok=sel=>sel&&(sel[0]==='m'?!!DI[sel.slice(2)]:!!(FDB&&FDB[+sel.slice(2)]));
-  nc={off,serv:(fv&&+fv.servings)||4,rows:lines.map(l=>{const row={line:l,p:parseIng(l),auto:true};ncAuto(row);const o=prev.find(x=>x.l===l);if(o&&ok(o.s)){row.sel=o.s;row.amt=o.a;row.auto=false}return row}),addFor:null,addName:''};
+  nc={off,rv,serv:(rv?+src.servings:(fv&&+fv.servings))||4,rows:lines.map(l=>{const row={line:l,p:parseIng(l),auto:true};ncAuto(row);const o=prev.find(x=>x.l===l);if(o&&ok(o.s)){row.sel=o.s;row.amt=o.a;row.auto=false}return row}),addFor:null,addName:''};
 }
 function ncTot(){const t={k:0,c:0,f:0,p:0};let miss=0;nc.rows.forEach(r=>{const v=ncVal(r);if(!v){miss++;return}t.k+=v.k;t.c+=v.c;t.f+=v.f;t.p+=v.p});return {t,miss}}
 const ncMac=v=>`${rn(v.k)} kcal · Carbs ${r1(v.c)} g · Fat ${r1(v.f)} g · Protein ${r1(v.p)} g`;
@@ -571,7 +573,7 @@ function ncV(){
   return `<button class="b" data-a="ncback">← Back to recipe</button><h2 style="margin:12px 0 4px">Calculate nutrition</h2><p class="m">Each ingredient is matched to your saved foods first, then the lookup list. Check the food and amount for each one.${nc.off?' The lookup list couldn’t be loaded, so only your saved foods are used.':''}</p>`+
     (nc.rows.length?rows:'<p class="m">Add some ingredients to the recipe first.</p>')+
     `<div class="card" style="margin-top:14px"><div style="display:flex;gap:8px;align-items:center;margin-bottom:8px"><span class="m">Servings</span><input id="ncsv" data-nc="v" type="number" min="1" inputmode="decimal" value="${esc(nc.serv)}" style="flex:1;margin:0"></div><div id="nctot">${ncTotHtml()}</div></div>`+
-    `<button class="b p" data-a="ncsave" id="ncsb"${miss||!nc.rows.length?' disabled style="opacity:.5"':''}>Use this nutrition</button>`;
+    `<button class="b p" data-a="ncsave" id="ncsb"${miss||!nc.rows.length?' disabled style="opacity:.5"':''}>${nc.rv?'Save nutrition':'Use this nutrition'}</button>`;
 }
 function ncSrch(i){const row=nc.rows[i];return row.sq!=null?`<div style="display:flex;gap:6px;align-items:center;margin-top:8px"><input data-nc="q" data-id="${i}" id="ncq${i}" value="${esc(row.sq)}" placeholder="Search foods" style="flex:1;min-width:0;margin:0"><button class="b" style="margin:0" data-a="ncsx" data-id="${i}">Close</button></div><div id="ncr${i}">${ncSearchHtml(i)}</div>`:''}
 function ncSearchHtml(i){
@@ -800,7 +802,7 @@ function pickV(){
 function detail(){
   const r=Object.assign({},RC[vw],{wk:Object.values(PL).some(p=>p.rid===vw)});
   return `<button class="b" data-a="back">← Back</button><button class="b ${r.wk?'p':''}" data-a="wk" data-id="${vw}">Log meal</button><button class="b" data-a="edit" data-id="${vw}">Edit</button><button class="b p" data-a="toshop" data-id="${vw}">Add to shopping list</button>
-  <h2 style="margin:14px 0 2px">${esc(r.title)}</h2><div class="m">Serves ${esc(Math.round((+r.servings||1)*mult*100)/100)}${mult!==1?' (×'+(+mult.toFixed(2))+')':''}</div><div style="margin:10px 0 0">${[[0.125,'⅛×'],[0.25,'¼×'],[1/3,'⅓×'],[0.5,'½×'],[1,'1×'],[2,'2×']].map(([v,l])=>`<button class="b ${mult===v?'p':''}" data-a="mset" data-id="${v}">${l}</button>`).join('')}<input class="n" type="number" step="any" min="0.1" value="${+mult.toFixed(3)}" data-a="mult" style="width:80px"></div>${r.nut?`<div class="card" style="margin:10px 0 0;padding:6px 12px"><div class="m" style="font-size:11px;margin:0 0 2px;line-height:1.2">Nutrition per serving</div><div style="display:flex;gap:8px;text-align:center">${[[rn(r.nut.calories),'kcal'],[rn(r.nut.carbs_g)+' g','Carbs'],[rn(r.nut.fat_g)+' g','Fat'],[rn(r.nut.protein_g)+' g','Protein']].map(([v,l])=>`<div style="flex:1;min-width:0;line-height:1.15"><div style="font-size:14px;font-weight:600">${v}</div><div class="m" style="font-size:11px;margin:0">${l}</div></div>`).join('')}</div></div>`:''}
+  <h2 style="margin:14px 0 2px">${esc(r.title)}</h2><div class="m">Serves ${esc(Math.round((+r.servings||1)*mult*100)/100)}${mult!==1?' (×'+(+mult.toFixed(2))+')':''}</div><div style="margin:10px 0 0">${[[0.125,'⅛×'],[0.25,'¼×'],[1/3,'⅓×'],[0.5,'½×'],[1,'1×'],[2,'2×']].map(([v,l])=>`<button class="b ${mult===v?'p':''}" data-a="mset" data-id="${v}">${l}</button>`).join('')}<input class="n" type="number" step="any" min="0.1" value="${+mult.toFixed(3)}" data-a="mult" style="width:80px"></div>${r.nut?`<div class="card" style="margin:10px 0 0;padding:6px 12px"><div style="display:flex;align-items:center;margin:0 0 2px"><div class="m" style="font-size:11px;margin:0;line-height:1.2;flex:1">Nutrition per serving</div><button data-a="ncgo" data-id="${vw}" style="background:none;border:0;padding:0;margin:0;font:inherit;font-size:11px;color:var(--ac);cursor:pointer">Recalculate</button></div><div style="display:flex;gap:8px;text-align:center">${[[rn(r.nut.calories),'kcal'],[rn(r.nut.carbs_g)+' g','Carbs'],[rn(r.nut.fat_g)+' g','Fat'],[rn(r.nut.protein_g)+' g','Protein']].map(([v,l])=>`<div style="flex:1;min-width:0;line-height:1.15"><div style="font-size:14px;font-weight:600">${v}</div><div class="m" style="font-size:11px;margin:0">${l}</div></div>`).join('')}</div></div>`:`<button class="b" style="margin:10px 0 0" data-a="ncgo" data-id="${vw}">Calculate nutrition</button>`}
   <div class="cols"><div class="card" style="margin-top:12px;font-size:18px"><b style="color:var(--ac)">Ingredients</b><pre>${lk(heads(mult===1?r.ing:(r.ing||'').split('\n').map(l=>l.trim()?scaled(l.trim(),mult):'').join('\n')))}</pre></div>
   <div class="card" style="font-size:18px"><b style="color:var(--ac)">Instructions</b><pre>${lk(timeify(r.method))}</pre></div></div>${r.src?`<p class="m" style="margin:6px 2px 0;overflow-wrap:anywhere">Source: ${/^https?:\/\/\S+$/i.test(r.src.trim())?`<a href="${esc(r.src.trim())}" target="_blank" rel="noopener" style="color:var(--ac)">${esc(r.src.trim().replace(/^https?:\/\/(www\.)?/i,''))}</a>`:esc(r.src)}</p>`:''}`;
 }
@@ -1199,7 +1201,7 @@ document.addEventListener('click',async e=>{
   else if(a==='pkadd'){const r=RC[pick],f=psv/(+r.servings||1),t=toSel();pItems(r).filter((l,i)=>sel[i]!==false).forEach(l=>xAdd(scaled(l,f),t));setList(t);pick=null;vw=null;tab='shop'}
   else if(a==='new'){draft=null;edit='new';resetForm()}
   else if(a==='edit'){edit=id;resetForm()}
-  else if(a==='ncgo'){b.textContent='Matching…';await ncStart()}
+  else if(a==='ncgo'){b.textContent='Matching…';await ncStart(edit?null:id);window.scrollTo(0,0)}
   else if(a==='ncback')nc=null;
   else if(a==='ncadd')ncAddFood(+id);
   else if(a==='ncsrch'){const row=nc.rows[+id];row.sq=ncClean(row.p.n).join(' ')||row.p.n||'';R(true);setTimeout(()=>{const q=$('#ncq'+id);if(q){q.focus();q.select()}},50);return}
@@ -1207,7 +1209,9 @@ document.addEventListener('click',async e=>{
   else if(a==='ncpk'){const row=nc.rows[+id],v=b.dataset.v;row.sel=v;row.auto=false;row.sq=null;
     if(v[0]==='u'){const x=+v.slice(2);row.us=[x].concat((row.us||[]).filter(y=>y!==x))}else{const x=v.slice(2);if(!(row.my||[]).includes(x))row.my=[x].concat(row.my||[])}
     row.amt=ncDef(row.p,row.sel)}
-  else if(a==='ncsave'){const {t,miss}=ncTot();if(!miss){const sv=+nc.serv||1;fnut={calories:r1(t.k/sv),carbs_g:r1(t.c/sv),fat_g:r1(t.f/sv),protein_g:r1(t.p/sv)};fnsel=nc.rows.map(r=>({l:r.line,s:r.sel,a:r.amt==null?'':String(r.amt)}));if(fv)fv.servings=nc.serv;nc=null}}
+  else if(a==='ncsave'){const {t,miss}=ncTot();if(!miss){const sv=+nc.serv||1;fnut={calories:r1(t.k/sv),carbs_g:r1(t.c/sv),fat_g:r1(t.f/sv),protein_g:r1(t.p/sv)};fnsel=nc.rows.map(r=>({l:r.line,s:r.sel,a:r.amt==null?'':String(r.amt)}));
+    if(nc.rv){const u={nut:fnut,nutSel:fnsel},r=RC[nc.rv],ns=+nc.serv||1;if(r&&ns!==+r.servings){u.servings=ns;u.want=ns}db.doc('recipes/'+nc.rv).update(u);fnut=null;fnsel=null;nc=null;window.scrollTo(0,0)}
+    else{if(fv)fv.servings=nc.serv;nc=null}}}
   else if(a==='cx'){edit=null;draft=null;impm=null;resetForm()}
   else if(a==='wk')startLog(id);
   else if(a==='pgo'){db.collection('plan').add({rid:id,day:$('#pd').value,meal:$('#pm').value,want:Math.round((+RC[id].servings||4)*(vw===id?mult:1)*100)/100});$('#md').style.display='none'}
