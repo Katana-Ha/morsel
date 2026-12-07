@@ -397,7 +397,7 @@ function mealsList(){
 // Food lookup: USDA FoodData Central (public domain), built into foods.json as
 // [name, kcal, carbs, fat, protein, "portion|grams;..."] per 100 g.
 let FDB=null,flHits=[];
-const NZW={choc:'chocolate',unsalted:'without salt',kumara:'sweet potato',kumaras:'sweet potato',courgette:'zucchini',courgettes:'zucchini',capsicum:'peppers sweet',capsicums:'peppers sweet',silverbeet:'chard',rockmelon:'cantaloupe',beetroot:'beets',rocket:'arugula',prawn:'shrimp',prawns:'shrimp',yoghurt:'yogurt',mince:'ground',coriander:'coriander leaves',aubergine:'eggplant',mandarin:'tangerines',mandarins:'tangerines',spring:'scallions',scallion:'scallions',porridge:'oats',kiwi:'kiwifruit',bok:'pak-choi',choy:'',pakchoy:'pak-choi',snow:'edible-podded',swede:'rutabagas',lollies:'candies',chips:'potato chips',tinned:'canned',wholemeal:'whole-wheat',icing:'powdered',caster:'granulated'};
+const NZW={choc:'chocolate',chilli:'chili',chilly:'chili',chillies:'chili',chilis:'chili',chilies:'chili',chile:'chili',chiles:'chili',unsalted:'without salt',kumara:'sweet potato',kumaras:'sweet potato',courgette:'zucchini',courgettes:'zucchini',capsicum:'peppers sweet',capsicums:'peppers sweet',silverbeet:'chard',rockmelon:'cantaloupe',beetroot:'beets',rocket:'arugula',prawn:'shrimp',prawns:'shrimp',yoghurt:'yogurt',mince:'ground',coriander:'coriander leaves',aubergine:'eggplant',mandarin:'tangerines',mandarins:'tangerines',spring:'scallions',scallion:'scallions',porridge:'oats',kiwi:'kiwifruit',bok:'pak-choi',choy:'',pakchoy:'pak-choi',snow:'edible-podded',swede:'rutabagas',lollies:'candies',chips:'potato chips',tinned:'canned',wholemeal:'whole-wheat',icing:'powdered',caster:'granulated'};
 const stem=w=>w.replace(/(ies)$/,'y').replace(/(oes|ches|shes|sses)$/,m=>m.slice(0,-2)).replace(/s$/,'');
 // Usual pick for common pantry words (key = the search words; value = exact USDA name).
 const PREF0={'flour|plain flour|all purpose flour|white flour':'Wheat flour, white, all-purpose, enriched, bleached','self raising flour|self rising flour':'Wheat flour, white, all-purpose, self-rising, enriched',
@@ -409,16 +409,20 @@ const PREF0={'flour|plain flour|all purpose flour|white flour':'Wheat flour, whi
 'baking soda':'Leavening agents, baking soda','yeast|dried yeast':"Leavening agents, yeast, baker's, active dry",'bread|white bread':'Bread, white, commercially prepared','beef ground':'Beef, ground, 85% lean meat / 15% fat, raw',
 'potato':'Potatoes, flesh and skin, raw','soy sauce':'Soy sauce made from soy and wheat (shoyu)','lemon juice':'Lemon juice, raw','chicken stock':'Soup, stock, chicken, home-prepared','beef stock':'Soup, stock, beef, home-prepared',
 'coconut milk':'Nuts, coconut milk, canned (liquid expressed from grated meat and water)','vanilla|vanilla extract|vanilla essence':'Vanilla extract','cinnamon':'Spices, cinnamon, ground','peanut butter':'Peanut butter, smooth style, with salt',
-'sour cream':'Cream, sour, cultured','chocolate chip|dark chocolate chip|semisweet chocolate chip':'Candies, semisweet chocolate','milk chocolate|milk chocolate chip':'Candies, milk chocolate','chocolate|dark chocolate':'Chocolate, dark, 60-69% cacao solids','pasta|spaghetti':'Pasta, dry, enriched','canned tomatoes|canned tomato':'Tomatoes, red, ripe, canned, packed in tomato juice'};
+'sour cream':'Cream, sour, cultured','chili|red chili|chili pepper|red chili pepper|hot chili':'Peppers, hot chili, red, raw','green chili|green chili pepper':'Peppers, hot chili, green, raw','chili powder':'Spices, chili powder','chili flake|dried chili|dried chili flake|red pepper flake|chili pepper flake|cayenne|cayenne pepper':'Spices, pepper, red or cayenne','chili sauce|hot chili sauce|sweet chili sauce':'Sauce, peppers, hot, chili, mature red, canned','chocolate chip|dark chocolate chip|semisweet chocolate chip':'Candies, semisweet chocolate','milk chocolate|milk chocolate chip':'Candies, milk chocolate','chocolate|dark chocolate':'Chocolate, dark, 60-69% cacao solids','pasta|spaghetti':'Pasta, dry, enriched','canned tomatoes|canned tomato':'Tomatoes, red, ripe, canned, packed in tomato juice'};
 let PREF=null;
+// search words: lower case, NZ words swapped for USDA ones, plurals trimmed
+const fTerms=q=>String(q||'').toLowerCase().replace(/[^a-z\s-]/g,' ').split(/\s+/).filter(Boolean).map(w=>NZW[w]!=null?NZW[w]:w).join(' ').split(/\s+/).filter(Boolean).map(stem).filter(w=>w.length>1);
+const tKey=t=>t.slice().sort().join(' ');
 function prefIdx(t){
-  if(!PREF){PREF={};const ix={};FDB.forEach((r,i)=>{ix[r[0]]=i});Object.entries(PREF0).forEach(([ks,n])=>{if(ix[n]==null)return;ks.split('|').forEach(k=>{PREF[k.split(' ').map(stem).join(' ')]=ix[n]})})}
-  return PREF[t.join(' ')];
+  if(!PREF){PREF={};const ix={};FDB.forEach((r,i)=>{ix[r[0]]=i});Object.entries(PREF0).forEach(([ks,n])=>{if(ix[n]==null)return;ks.split('|').forEach(k=>{PREF[tKey(fTerms(k))]=ix[n]})})}
+  return PREF[tKey(t)];
 }
+// hot peppers that recipes call chillies but USDA names by variety
+const HOTP=['Peppers, jalapeno, raw','Peppers, serrano, raw','Peppers, hungarian, raw','Peppers, ancho, dried','Peppers, pasilla, dried','Peppers, jalapeno, canned, solids and liquids','Peppers, hot pickled, canned'];
 async function foodDB(){if(!FDB){const r=await fetch('foods.json');if(!r.ok)throw new Error('load');FDB=await r.json()}return FDB}
 function foodSearch(q){
-  let t=q.toLowerCase().replace(/[^a-z\s-]/g,' ').split(/\s+/).filter(Boolean);
-  t=t.map(w=>NZW[w]!=null?NZW[w]:w).join(' ').split(/\s+/).filter(Boolean).map(stem).filter(w=>w.length>1);
+  const t=fTerms(q);
   if(!t.length)return [];
   const pi=prefIdx(t);
   const out=[];
@@ -431,6 +435,7 @@ function foodSearch(q){
   });
   let res=out.sort((a,b)=>b[0]-a[0]).map(x=>x[1]);
   if(pi!=null)res=[pi].concat(res.filter(x=>x!==pi));
+  if(t.includes('chili')&&t.every(w=>/^(chili|red|green|hot|pepper)$/.test(w))){const hp=HOTP.map(n=>FDB.findIndex(r=>r[0]===n)).filter(i=>i>=0&&!res.includes(i)),pp=res.filter(i=>/^Peppers/.test(FDB[i][0]));res=pp.concat(hp,res.filter(i=>!pp.includes(i)))}
   return res.slice(0,30);
 }
 const flMac=r=>`${r[1]} kcal · Carbs ${r[2]} g · Fat ${r[3]} g · Protein ${r[4]} g`;
@@ -485,7 +490,7 @@ function flFill(c,i,g,u){
 let nc=null,fnut=null,fnsel=null;
 const NCDROP=new Set('fresh chopped diced sliced minced grated finely roughly thinly large medium small peeled crushed cooked plain whole to taste about optional of and or a an the packed heaped level ripe softened melted cold warm hot room temperature extra virgin boneless skinless organic lean halved quartered drained rinsed trimmed shredded can tin tinned pinch handful bunch dash splash'.split(' '));
 const nWords=s=>String(s||'').toLowerCase().replace(/\(.*?\)/g,' ').split(/[^a-z]+/).filter(Boolean).map(stem);
-const ncClean=n=>nWords(String(n||'').split(',')[0]).filter(w=>!NCDROP.has(w)&&w.length>1);
+const ncClean=n=>{const s=String(n||''),w=nWords(s.split(',')[0]).filter(w=>!NCDROP.has(w)&&w.length>1);return w.length&&!w.includes('unsalted')&&/\bunsalted\b/i.test(s)?['unsalted'].concat(w):w};
 const r1=x=>Math.round(x*10)/10;
 function myFoods(){return Object.entries(DI).filter(([i,e])=>e.k==='food').map(([i,e])=>Object.assign({id:i},e))}
 function myMatches(n){
