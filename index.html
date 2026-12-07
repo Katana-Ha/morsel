@@ -102,6 +102,9 @@ select{width:100%;padding:10px;border:1px solid var(--bd);border-radius:8px;back
 .tc .m{color:#fff;opacity:.85}
 .tc button.b{color:var(--fg)}
 #md{display:none;position:fixed;inset:0;z-index:20;background:rgba(0,0,0,.45);align-items:center;justify-content:center;padding:20px}
+.card.mty{display:flex;align-items:center;justify-content:space-between;padding-top:6px;padding-bottom:6px}
+.card.mty b{font-weight:500;color:var(--mut)}
+.card.mty .pl{width:30px;height:30px}.card.mty .pl svg{width:16px;height:16px}
 #md>.card{max-height:100%!important;overflow:auto;-webkit-overflow-scrolling:touch}
 #sr{display:none;position:fixed;left:0;right:0;z-index:9;background:var(--bg);border-top:1px solid var(--bd);overflow:auto;padding:12px 14px 2px}
 input,textarea{width:100%;padding:10px;border:1px solid var(--bd);border-radius:8px;background:var(--bg);color:var(--fg);font:inherit;margin:4px 0 8px}
@@ -446,11 +449,13 @@ function flFill(c,i,g,u){
     if(u==='g'){set('fam',g);set('fun','g')}else{set('fam',1);set('fun',u)}
     const ku=$('#fku');if(ku)ku.value='kcal';
   }else{
-    const nm=$('#afn');let t=(nm&&nm.value||'').trim();if(!t)t=r[0].split(',')[0];
-    if(!/\d/.test(t))t=t+', '+per;set('afn',t);
-    if(afo)Object.assign(afo,{name:t,kcal:kc,c:v(r[2]),f:v(r[3]),p:v(r[4])});
+    const nm=$('#afn');let t=(nm&&nm.value||'').trim();
+    if(afo&&afo.lk&&afo.lk.nm&&t.indexOf(afo.lk.nm+', ')===0)t=afo.lk.nm;
+    if(!t)t=r[0].split(',')[0];
+    const base=/\d/.test(t)?null:t;if(base)t=t+', '+per;set('afn',t);
+    if(afo){Object.assign(afo,{name:t,kcal:kc,c:v(r[2]),f:v(r[3]),p:v(r[4]),lk:{i:+i,g,nm:base}})}
   }
-  FL.st='done';FL.txt=`Filled in from USDA “${esc(r[0])}” for ${esc(per)}. Check and change anything before ${c==='q'?'adding':'saving'}.`;flShow(c);
+  FL.st='done';FL.txt=`Filled in from USDA “${esc(r[0])}” for ${esc(per)}. Check and change anything before ${c==='q'?'adding':'saving'}.`;if(c==='q'&&afo)R(true);else flShow(c);
 }
 function openFood(id){
   FL={c:'f',st:null};
@@ -542,6 +547,7 @@ function addVn(){
   if(a.mode==='quick'){
     const rec=recentFoods();
     h+=`<div style="display:flex;gap:8px;align-items:center"><input id="afn" placeholder="What did you eat? e.g. 2 slices toast with butter" value="${esc(a.name)}" style="flex:1;min-width:0"><button class="b" style="margin:0;flex:none" data-a="flook" data-c="q">Look up</button></div><div id="aflr">${flBox('q')}</div><div style="display:flex;gap:8px;margin-top:10px">${[['afk','Calories',a.kcal],['afc','Carbs g',a.c],['aff','Fat g',a.f],['afp','Protein g',a.p]].map(([id,l,v])=>`<div style="flex:1;min-width:0"><div class="m" style="font-size:12px">${l}</div><input id="${id}" type="number" value="${esc(v)}"></div>`).join('')}</div>`+errp+`<button class="b p" data-a="afadd" style="margin:10px 0">Add to ${esc(ml)}</button>`;
+    if(a.lk)h=h.replace('<button class="b p" data-a="afadd"',`<div style="display:flex;align-items:center;gap:8px;margin-top:10px"><span class="m" style="white-space:nowrap">Amount</span><input id="afg" type="number" inputmode="decimal" min="0" value="${esc(a.lk.g)}" style="flex:1;min-width:0;margin:0"><span class="m">g</span></div><div class="m" style="font-size:12px">Change the amount and the numbers above update.</div><button class="b p" data-a="afadd"`);
     if(rec.length)h+='<div class="m" style="margin:14px 0 4px">Recent</div>'+rec.map(e=>`<div class="card rc" data-a="afrec" data-id="${e.id}"><b>${esc(e.name)}</b><div class="m" style="font-size:12px">${rn(e.kcal)} kcal</div></div>`).join('');
   }else if(a.mode==='recipe'){
     const r=RC[a.rid],port=qty(String(a.port))||0;
@@ -565,7 +571,7 @@ function diaryV(){
   if(!uid)return '<p class="m">The diary is private to you and needs you to be signed in. It isn’t available right now.</p>';
   if(dview==='add'&&afo)return addV();
   if(dview==='meal')return dayV();
-  return dsumCard(ddate)+dstrip()+`<p class="m" style="margin:2px 0 8px">${esc(dlabel(ddate))}${dmsg?' · '+esc(dmsg):''}</p>`+M6.map(([k,l])=>{const es=dents(ddate,k);return `<div class="card rc swr" data-swr="meal" data-a="dopen" data-id="${k}"><div style="display:flex;align-items:center;gap:12px"><div style="flex:1;min-width:0"><b>${l}</b><div class="m" style="font-size:12px;margin-top:2px">${es.length?esc(msum(dsum(es))):''}</div></div><button class="pl" data-a="dadd" data-id="${k}" aria-label="Add food">${PLUSI}</button></div><div class="m" style="margin-top:6px;font-size:13px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden">${es.length?es.map(e=>esc(e.name)).join(', '):'Nothing added'}</div></div>`}).join('');
+  return dsumCard(ddate)+dstrip()+`<p class="m" style="margin:2px 0 8px">${esc(dlabel(ddate))}${dmsg?' · '+esc(dmsg):''}</p>`+M6.map(([k,l])=>{const es=dents(ddate,k);if(!es.length)return `<div class="card rc swr mty" data-swr="meal" data-a="dopen" data-id="${k}"><b>${l}</b><button class="pl" data-a="dadd" data-id="${k}" aria-label="Add food">${PLUSI}</button></div>`;return `<div class="card rc swr" data-swr="meal" data-a="dopen" data-id="${k}"><div style="display:flex;align-items:center;gap:12px"><div style="flex:1;min-width:0"><b>${l}</b><div class="m" style="font-size:12px;margin-top:2px">${es.length?esc(msum(dsum(es))):''}</div></div><button class="pl" data-a="dadd" data-id="${k}" aria-label="Add food">${PLUSI}</button></div><div class="m" style="margin-top:6px;font-size:13px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden">${es.length?es.map(e=>esc(e.name)).join(', '):'Nothing added'}</div></div>`}).join('');
 }
 function recentFoods(){const seen=new Set(),out=[];for(const e of Object.entries(DI).filter(([i,e])=>e.k==='e'&&!e.rid).map(([i,e])=>Object.assign({id:i},e)).sort((a,b)=>(b.t||0)-(a.t||0))){const k=(e.name||'').toLowerCase();if(seen.has(k))continue;seen.add(k);out.push(e);if(out.length>=8)break}return out}
 function afList(){const q=(afo.q||'').toLowerCase();return rcs().filter(r=>(r.title||'').toLowerCase().includes(q)).map(r=>`<div class="card rc${afo.rid===r.id?' pickd':''}" data-a="afpick" data-id="${r.id}"><b>${esc(r.title)}</b><div class="m">${r.nut?rn(r.nut.calories)+' kcal per serving':'No nutrition saved'}</div></div>`).join('')||'<p class="m">No recipes found.</p>'}
@@ -1246,6 +1252,14 @@ document.addEventListener('touchmove',e=>{if(!lp)return;const t=e.touches[0];if(
 document.addEventListener('contextmenu',e=>{const el=e.target.closest('.row[data-sw="shop"],.row.pr');if(el){e.preventDefault();lpAct(el)}});
 document.addEventListener('keydown',e=>{if(e.key==='Enter'&&(e.target.id==='fnm'||e.target.id==='afn')){e.preventDefault();flLook(e.target.id==='afn'?'q':'f');return}if(e.key==='Enter'&&/^flg[fq]$/.test(e.target.id)){e.preventDefault();const b=e.target.parentNode.querySelector('[data-a="flgram"]');if(b)b.click();return}if(e.key==='Enter'&&e.target.id==='hu'){e.preventDefault();const b=document.querySelector('[data-a="hurl"]');if(b)b.click();return}if(e.key==='Enter'&&(e.target.id==='xa'||e.target.id==='pa')){e.preventDefault();const b=document.querySelector('.addbar button');if(b)b.click()}});
 document.addEventListener('touchcancel',()=>swEnd(false));
+document.addEventListener('input',e=>{
+  if(e.target.id!=='afg'||!afo||!afo.lk||!FDB)return;
+  const r=FDB[afo.lk.i],g=qty(e.target.value)||0,f=g/100,v=x=>Math.round(x*f*10)/10;if(!r)return;
+  const set=(id,x)=>{const el=$('#'+id);if(el)el.value=x};
+  afo.lk.g=g;afo.kcal=Math.round(r[1]*f);afo.c=v(r[2]);afo.f=v(r[3]);afo.p=v(r[4]);
+  set('afk',afo.kcal);set('afc',afo.c);set('aff',afo.f);set('afp',afo.p);
+  if(afo.lk.nm){afo.name=afo.lk.nm+', '+g+' g';set('afn',afo.name)}
+});
 document.addEventListener('input',e=>{if(e.target.id==='pst')e.target.value='';if(e.target.tagName==='TEXTAREA')grow(e.target);if(e.target.id==='q'){q=e.target.value;panel();const l=$('#list');if(l)l.innerHTML=q.trim()?'':list()}else if(e.target.id==='rqi'){rq=e.target.value;$('#rl').innerHTML=rlist()}else if(e.target.id==='lkq'){$('#lkl').innerHTML=lkList(e.target.value)}else if(e.target.id==='fsq'){fsrch=e.target.value;$('#fsl').innerHTML=fsList()}else if(e.target.id==='eam'&&entO&&entO.num){const nv=qty(e.target.value),pv=$('#eprev');if(pv&&isFinite(nv)){const f=nv/entO.num;pv.textContent=Math.round(entO.k*f)+' kcal · Carbs '+Math.round(entO.c*f)+' g · Fat '+Math.round(entO.f*f)+' g · Protein '+Math.round(entO.p*f)+' g'}}else if(e.target.id==='afq'&&afo){afo.q=e.target.value;$('#afl').innerHTML=(afo.mode==='foods'?foodsList():afList())}});
 
 R(true);
