@@ -850,21 +850,30 @@ function week1(){
 }
 // Diary entry delete with a few seconds to undo it.
 let undoE=null,undoT=0;
-function delEntry(id){
-  const e=DI[id];if(!e||!uid)return;
-  undoE={id,u:uid,d:JSON.parse(JSON.stringify(e))};
-  delete DI[id];db.doc('data/users/'+uid+'/'+id).delete();R(true);
-  let t=$('#undo');if(!t){t=document.createElement('div');t.id='undo';document.body.appendChild(t)}
-  t.innerHTML=`<span>Removed ${esc(e.name||'item')}</span><button data-a="undo">Undo</button>`;t.style.display='flex';
+function showUndo(label,fn){
+  undoE=fn;let t=$('#undo');if(!t){t=document.createElement('div');t.id='undo';document.body.appendChild(t)}
+  t.innerHTML=`<span>Removed ${esc(label||'item')}</span><button data-a="undo">Undo</button>`;t.style.display='flex';
   clearTimeout(undoT);undoT=setTimeout(hideUndo,6000);
 }
+function delEntry(id){
+  const e=DI[id];if(!e||!uid)return;
+  const u=uid,d=JSON.parse(JSON.stringify(e));
+  delete DI[id];db.doc('data/users/'+uid+'/'+id).delete();R(true);
+  showUndo(e.name,()=>{if(u!==uid)return;DI[id]=d;db.doc('data/users/'+u+'/'+id).set(d)});
+}
 function hideUndo(){clearTimeout(undoT);undoE=null;const t=$('#undo');if(t)t.style.display='none'}
-function undoDel(){const u=undoE;hideUndo();if(!u||u.u!==uid)return;DI[u.id]=u.d;db.doc('data/users/'+u.u+'/'+u.id).set(u.d);R(true)}
+function undoDel(){const f=undoE;hideUndo();if(f)f();R(true)}
+// Remove a shopping item and offer Undo.
+function rmU(id){const it=shop().find(x=>x.id===id);const f=rm(id);if(f)showUndo(it?fmt(it):'item',f)}
 function rm(id){
   const it=shop().find(x=>x.id===id);if(!it)return;
+  const cl=o=>o==null?null:JSON.parse(JSON.stringify(o));
+  const ex=(it.x||[]).map(k=>[k,cl(X[k])]).filter(a=>a[1]),hd=cl(H[id]),ch=cl(C[id]);
   (it.x||[]).forEach(k=>db.doc('extras/'+k).delete());
   if(it.r)db.doc('hidden/'+id).set({q:it.rq||0});
   if(C[id])db.doc('checks/'+id).delete();
+  // returns a function that puts it all back
+  return ()=>{ex.forEach(([k,d])=>{X[k]=d;db.doc('extras/'+k).set(d)});if(it.r){if(hd){H[id]=hd;db.doc('hidden/'+id).set(hd)}else{delete H[id];db.doc('hidden/'+id).delete()}}if(ch){C[id]=ch;db.doc('checks/'+id).set(ch)}};
 }
 function wkLabel(rid){
   const s=Object.values(PL).filter(p=>p.rid===rid).sort((a,b)=>(DAYS.indexOf(a.day)-DAYS.indexOf(b.day))||(MEALS.indexOf(a.meal)-MEALS.indexOf(b.meal)));
@@ -1273,7 +1282,7 @@ document.addEventListener('click',async e=>{
   else if(a==='padd'){const i=$('#pa'),v=i.value;if(v.trim()){pantryAdd(v);i.value='';i.focus()}}
   else if(a==='pdel')db.doc('pantry/'+id).delete();
   else if(a==='xadd'){const i=$('#xa'),v=i.value.trim();if(v){xAdd(v);i.value='';i.focus()}else sdOpen=!sdOpen}
-  else if(a==='xdel')rm(id);
+  else if(a==='xdel')rmU(id);
   else if(a==='clrp')shop().filter(i=>C[i.id]).forEach(i=>rm(i.id));
   else if(a==='hurl'){
     const u=(($('#hu')||{}).value||'').trim().replace(/^(?!https?:\/\/)(?=[\w-]+\.)/i,'https://');
@@ -1424,7 +1433,7 @@ function swEnd(act){
   if(!sw)return;const s=sw;sw=null;if(!s.h)return;swT=Date.now();
   s.el.style.transition='transform .2s';s.el.style.transform='';
   setTimeout(()=>{s.el.classList.remove('on');s.el.style.transition=''},220);
-  if(act&&s.dx<-90){const id=s.el.dataset.id;if(s.el.dataset.sw==='recipe')askDel(id);else if(s.el.dataset.sw==='entry')delEntry(id);else{rm(id);R(true)}}
+  if(act&&s.dx<-90){const id=s.el.dataset.id;if(s.el.dataset.sw==='recipe')askDel(id);else if(s.el.dataset.sw==='entry')delEntry(id);else{rmU(id);R(true)}}
 }
 document.addEventListener('touchend',()=>swEnd(true));
 document.addEventListener('mousedown',e=>{if(e.target.closest('.sx'))e.preventDefault()});
