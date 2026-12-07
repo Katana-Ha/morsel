@@ -11,4 +11,4 @@ export const firebaseConfig = {
 
 // Address of the Cloudflare Worker that fetches recipe pages (worker/recipe-fetch.js).
 // Leave empty until it's set up; "From a website" then asks for the page source instead.
-export const recipeProxy = "";
+export const recipeProxy = "https://morsel-fetch.charleshbarter.workers.dev/";
