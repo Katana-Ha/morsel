@@ -153,7 +153,7 @@ const rcs=()=>Object.entries(RC).map(([id,r])=>Object.assign({id},r,{wk:Object.v
 const DAYS=['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'],MEALS=['Breakfast','Lunch','Dinner','Snack'];
 const wk=()=>[];
 const wk0=()=>Object.entries(PL).filter(([i,p])=>RC[p.rid]).map(([i,p])=>Object.assign({},RC[p.rid],{id:i,rid:p.rid,day:p.day,meal:p.meal,want:p.want})).sort((a,b)=>(DAYS.indexOf(a.day)-DAYS.indexOf(b.day))||(MEALS.indexOf(a.meal)-MEALS.indexOf(b.meal)));
-function add(r){const sv=+r.servings||4;return db.collection('recipes').add(Object.assign({title:r.title||'Untitled',servings:sv,ing:r.ing||'',method:r.method||'',src:r.src||'',wk:false,want:sv,t:Date.now(),img:r.img||''},r.nut?{nut:r.nut,nutSel:r.nutSel||[]}:{}))}
+function add(r){const sv=+r.servings||4;return db.collection('recipes').add(Object.assign({title:r.title||'Untitled',servings:sv,ing:r.ing||'',method:r.method||'',src:r.src||'',wk:false,want:sv,t:Date.now(),img:r.img||''},r.nut?{nut:r.nut,nutSel:r.nutSel||[]}:{},r.cat?{cat:r.cat}:{}))}
 function local(){try{return JSON.parse(localStorage.getItem('rb')||'{}').recipes||[]}catch(e){return[]}}
 
 function qty(s){s=s.replace(/½/g,' 1/2').replace(/¼/g,' 1/4').replace(/¾/g,' 3/4').trim();return s.split(/\s+/).reduce((a,p)=>a+(p.includes('/')?p.split('/')[0]/p.split('/')[1]:parseFloat(p)||0),0)}
@@ -174,6 +174,24 @@ function shopLists(){
   return [{id:'main',name:m.name||'Groceries',pantry:m.pantry!==false}].concat(Object.entries(d).filter(([k])=>k!=='main').map(([k,v])=>({id:k,name:v.name||'List',pantry:!!v.pantry,t:v.t||0})).sort((a,b)=>a.t-b.t));
 }
 function curList(){const ls=shopLists();return ls.find(l=>l.id===cl)||ls[0]}
+// Recipe categories (settings/rcats). Recipes without one count as Whole recipes.
+const RCAT0={whole:{name:'Whole recipes',t:0},comp:{name:'Components',t:1}};
+let rcat=(()=>{try{return localStorage.getItem('rbrcat')||'all'}catch(e){return 'all'}})(),rcOpen=false;
+function rcDefs(){const d=Object.assign({},(S2.rcats&&S2.rcats.cats)||RCAT0);if(!d.whole)d.whole=RCAT0.whole;return d}
+function rcList(){return Object.entries(rcDefs()).map(([id,v])=>({id,name:v.name||'Category',t:v.t||0})).sort((a,b)=>a.t-b.t)}
+const rcOf=r=>{const c=r&&r.cat;return c&&rcDefs()[c]?c:'whole'};
+function setRcat(id){rcat=id;rcOpen=false;try{localStorage.setItem('rbrcat',id)}catch(e){}}
+function rcHead(){
+  const cs=rcList(),all=rcs(),cur=rcat==='all'||!rcDefs()[rcat]?null:cs.find(c=>c.id===rcat);
+  const it=(id,nm,n,on)=>`<button class="lmi" data-a="rcpick" data-id="${esc(id)}"><span class="ck">${on?'✓':''}</span><span>${esc(nm)}</span><span class="m">${n||''}</span></button>`;
+  const menu=rcOpen?`<div class="card lmn">${it('all','All recipes',all.length,!cur)}${cs.map(c=>it(c.id,c.name,all.filter(r=>rcOf(r)===c.id).length,cur&&cur.id===c.id)).join('')}<button class="lmi lmx" data-a="rcnew"><span class="ck">+</span><span>New category</span></button><button class="lmi lmx" data-a="rcman"><span class="ck"></span><span>Manage categories</span></button></div>`:'';
+  return `<div class="lhd" style="margin-top:10px"><button class="lsb${rcOpen?' op':''}" data-a="rcopen" aria-haspopup="true" aria-expanded="${rcOpen}">${esc(cur?cur.name:'All recipes')}<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></button></div>${menu}`;
+}
+function openRC(id){
+  const c=id?rcDefs()[id]||{}:{name:''};
+  $('#md').innerHTML=`<div class="card" style="max-width:340px;width:100%"><b>${id?'Edit category':'New recipe category'}</b><input id="rcn" placeholder="Category name (e.g. Desserts)" value="${esc(c.name||'')}"><button class="b p" data-a="rcsv" data-id="${esc(id||'')}">Save</button><button class="b" data-a="tx">Cancel</button>${id&&id!=='whole'?`<button class="b" data-a="rcdel" data-id="${esc(id)}">Delete</button>`:''}</div>`;
+  $('#md').style.display='flex';setTimeout(()=>{const i=$('#rcn');if(i&&!id)i.focus()},50);
+}
 function setList(id){cl=id;lsOpen=false;try{localStorage.setItem('rbshopl',id)}catch(e){}}
 function xAdd(text,l){l=l||curList().id;return db.collection('extras').add(l==='main'?{text}:{text,l})}
 function shop(l){
@@ -229,7 +247,7 @@ function R(force){
   else if(sl)h=sl==='choose'?slV():lpV();
   else if(pick&&RC[pick])h=pickV();
   else if(vw&&RC[vw])h=detail();
-  else if(tab==='recipes')h=`<div id="list" style="margin-top:16px">${q.trim()?'':list()}</div>`;
+  else if(tab==='recipes')h=rcHead()+`<div id="list" style="margin-top:8px">${q.trim()?'':list()}</div>`;
   else if(tab==='week')h=week();
   else if(tab==='shop')h=shopV();
   else if(tab==='pantry')h=pantryV();
@@ -250,8 +268,9 @@ function authV(){
   return box('Connecting…');
 }
 function list(){
-  const rs=rcs().filter(r=>((r.title||'')+(r.ing||'')).toLowerCase().includes(q.toLowerCase()));
-  if(!rs.length)return '<p class="m">No recipes yet. Add one, or use More → Import.</p>';
+  const ca=rcat!=='all'&&rcDefs()[rcat]?rcat:null;
+  const rs=rcs().filter(r=>(!ca||rcOf(r)===ca)&&((r.title||'')+(r.ing||'')).toLowerCase().includes(q.toLowerCase()));
+  if(!rs.length)return ca&&rcs().length?'<p class="m">No recipes in this category yet. Choose it when editing a recipe.</p>':'<p class="m">No recipes yet. Add one, or use More → Import.</p>';
   return rs.map(r=>`<div class="card rc swd" data-sw="recipe" data-a="open" data-id="${r.id}" style="display:flex;align-items:center;gap:12px">${r.img?`<img class="rimg" src="${r.img}">`:'<div class="rimg ph">🍲</div>'}<div style="flex:1;min-width:0"><b style="font-size:17px">${esc(r.title)}</b><div class="m" style="margin:4px 0 0">Serves ${esc(r.servings)}${''}</div></div><button class="pl sm" data-a="pmenu" data-id="${r.id}" aria-label="Add"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button></div>`).join('');
 }
 let pick=null,psv=1,sel={},mult=1;
@@ -316,7 +335,7 @@ function openCat(n){
 }
 let fimg=null,fv=null,fgen=false,ferr='';
 function resetForm(){fimg=null;fv=null;ferr='';fnut=null;fnsel=null;nc=null}
-function snapForm(){if($('#f1'))fv={title:$('#f1').value,servings:$('#f2').value,ing:$('#f3').value,method:$('#f4').value,src:$('#f5').value}}
+function snapForm(){if($('#f1'))fv={title:$('#f1').value,servings:$('#f2').value,ing:$('#f3').value,method:$('#f4').value,src:$('#f5').value,cat:$('#f6')?$('#f6').value:undefined}}
 function shrink(file){return new Promise((res,rej)=>{const fr=new FileReader();fr.onload=()=>{const im=new Image();im.onload=()=>{const s=Math.min(1,480/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*s);c.height=Math.round(im.height*s);c.getContext('2d').drawImage(im,0,0,c.width,c.height);res(c.toDataURL('image/jpeg',0.72))};im.onerror=rej;im.src=fr.result};fr.onerror=rej;fr.readAsDataURL(file)})}
 const ic=p=>`<svg viewBox="0 0 24 24">${p}</svg>`;
 function grow(el){el.style.height='auto';el.style.height=(el.scrollHeight+2)+'px'}
@@ -649,14 +668,14 @@ async function saveFile(name,text){
 function buildBackup(){
   const arr=o=>Object.entries(o).map(([id,v])=>Object.assign({id},v));
   const di=Object.entries(DI).map(([id,v])=>Object.assign({id},v));
-  return{app:'recipe-box',version:2,exported:new Date().toISOString(),recipes:arr(RC),pantry:arr(P),extras:arr(X),lists:arr(LS),settings:{usuals:S2.usuals||null,cats:S2.cats||null,shoplists:S2.shoplists||null},diary:{foods:di.filter(e=>e.k==='food'),meals:di.filter(e=>e.k==='meal'),entries:di.filter(e=>e.k==='e'),targets:DI.targets||null,prefs:DI.prefs||null}};
+  return{app:'recipe-box',version:2,exported:new Date().toISOString(),recipes:arr(RC),pantry:arr(P),extras:arr(X),lists:arr(LS),settings:{usuals:S2.usuals||null,cats:S2.cats||null,shoplists:S2.shoplists||null,rcats:S2.rcats||null},diary:{foods:di.filter(e=>e.k==='food'),meals:di.filter(e=>e.k==='meal'),entries:di.filter(e=>e.k==='e'),targets:DI.targets||null,prefs:DI.prefs||null}};
 }
 async function restoreAll(o){
   const strip=x=>{const y=Object.assign({},x);delete y.id;return y};
   const n={},jobs=[];
   const push=(k,p)=>{n[k]=(n[k]||0)+1;jobs.push(p)};
   const hv=new Set(rcs().map(r=>(r.title||'')+'|'+(r.ing||'')));
-  for(const r of (o.recipes||[])){if(!r||!r.title||hv.has((r.title||'')+'|'+(r.ing||'')))continue;const sv=+r.servings||4;push('recipes',db.collection('recipes').add(Object.assign({title:r.title,servings:sv,ing:r.ing||'',method:r.method||'',src:r.src||'',wk:false,want:sv,t:r.t||Date.now(),img:r.img||''},r.nut?{nut:r.nut}:{})))}
+  for(const r of (o.recipes||[])){if(!r||!r.title||hv.has((r.title||'')+'|'+(r.ing||'')))continue;const sv=+r.servings||4;push('recipes',db.collection('recipes').add(Object.assign({title:r.title,servings:sv,ing:r.ing||'',method:r.method||'',src:r.src||'',wk:false,want:sv,t:r.t||Date.now(),img:r.img||''},r.nut?{nut:r.nut}:{},r.cat?{cat:r.cat}:{})))}
   for(const p of (o.pantry||[])){if(!p||!p.id||P[p.id])continue;push('pantry items',db.doc('pantry/'+p.id).set(strip(p)))}
   const ht=new Set(Object.values(X).map(x=>x.text+'|'+(x.l||'main')));
   for(const x of (o.extras||[])){if(!x||!x.text||ht.has(x.text+'|'+(x.l||'main')))continue;push('list items',db.collection('extras').add(strip(x)))}
@@ -665,6 +684,7 @@ async function restoreAll(o){
   const st=o.settings||{};
   if(st.usuals&&!S2.usuals)jobs.push(db.doc('settings/usuals').set(st.usuals));
   if(st.cats&&!S2.cats)jobs.push(db.doc('settings/cats').set(st.cats));
+  if(st.rcats&&st.rcats.cats&&!S2.rcats)jobs.push(db.doc('settings/rcats').set(st.rcats));
   if(st.shoplists&&st.shoplists.lists)jobs.push(db.doc('settings/shoplists').set({lists:Object.assign({},st.shoplists.lists,slDefs())}));
   let note='';
   const d=o.diary;
@@ -964,6 +984,7 @@ function form(){
   const h=t=>`<h3 style="margin:14px 0 2px;color:var(--ac)">${t}</h3>`;
   return `<div class="card"><button class="pl" style="float:right;width:40px;height:40px;margin:0 0 8px 8px" data-a="sv" aria-label="Save recipe"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></button><h2 style="margin:0 0 4px">${edit==='new'?'New recipe':'Edit recipe'}</h2>
   ${h('Title')}<input id="f1" placeholder="Recipe name" value="${esc(r.title)}">
+  ${h('Category')}<select id="f6">${(()=>{const cur=r.cat&&rcDefs()[r.cat]?r.cat:(edit==='new'&&rcat!=='all'&&rcDefs()[rcat]?rcat:'whole');return rcList().map(c=>`<option value="${esc(c.id)}"${c.id===cur?' selected':''}>${esc(c.name)}</option>`).join('')})()}</select>
   ${h('Photo')}<div style="display:flex;gap:12px;align-items:center">${fimg?`<img src="${fimg}" style="width:84px;height:84px;object-fit:cover;border-radius:10px;flex:none">`:'<div class="ph" style="width:84px;height:84px;border-radius:10px;flex:none">🍲</div>'}<div><input type="file" accept="image/*" id="fph" style="display:none"><button class="b ib" data-a="phpick" title="Choose photo" aria-label="Choose photo">${ic('<rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="1.6"/><path d="M4 18l5-5 4 4 3-3 4 4"/>')}</button><input id="pst" class="b ib pasteIn" inputmode="none" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Paste photo" title="Tap here, then Paste"><button class="b ib" data-a="phchat" title="Make a photo in ChatGPT" aria-label="Make a photo in ChatGPT">${ic('<path d="M14 4h6v6M20 4l-9 9M18 14v5H5V6h5"/>')}</button>${fimg?`<button class="b ib" data-a="phrm" title="Remove photo" aria-label="Remove photo">${ic('<path d="M6 6l12 12M18 6L6 18"/>')}</button>`:''}</div></div>${ferr?`<p class="m">${esc(ferr)}</p>`:''}
   ${h('Servings')}<input id="f2" type="number" min="1" placeholder="e.g. 4" value="${esc(r.servings)}">
   ${h('Ingredients')}<p class="m" style="margin:0">One per line. End a line with a colon, like “Sauce:”, to make a bold heading.</p><div class="lkw"><textarea id="f3" placeholder="2 cups flour">${esc(r.ing)}</textarea><button class="pl lkb" data-a="lkadd" data-id="ing" aria-label="Add a recipe as an ingredient"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button></div>
@@ -1014,6 +1035,7 @@ function impV(){const t={paste:'Paste a recipe',web:'From a website',pap:'From P
 function imp0(){
   const n=local().length;
   return `<div class="card"><b>Shopping lists</b><p class="m">Separate lists on the Shop tab, like weekly groceries and things for the house. Switch between them by tapping the list name at the top of Shop.</p>${shopLists().map(l=>`<div class="row"><span>${esc(l.name)} <span class="m">· ${(n=>n+' item'+(n===1?'':'s'))(shop(l.id).length)}${l.pantry?' · pantry':''}</span></span><button class="b" data-a="sled" data-id="${esc(l.id)}">Edit</button></div>`).join('')}<button class="b p" style="margin-top:10px" data-a="lnew">+ New list</button></div>
+  <div class="card"><b>Recipe categories</b><p class="m">Group recipes, like whole recipes and components. Switch between them by tapping the name at the top of Recipes, and set a recipe’s category when you edit it.</p>${rcList().map(c=>`<div class="row"><span>${esc(c.name)} <span class="m">· ${(n=>n+' recipe'+(n===1?'':'s'))(rcs().filter(r=>rcOf(r)===c.id).length)}</span></span><button class="b" data-a="rced" data-id="${esc(c.id)}">Edit</button></div>`).join('')}<button class="b p" style="margin-top:10px" data-a="rcnew">+ New category</button></div>
   <div class="card"><b>Saved lists</b><p class="m">Save groups of items, like staples you check before shopping, then add some or all of them to your shopping list from the Shop tab.</p>${Object.entries(LS).sort((a,b)=>(a[1].name||'').localeCompare(b[1].name||'')).map(([id,l])=>`<div class="row"><span>${esc(l.name)} <span class="m">· ${lsItems(l).length} items</span></span><button class="b" data-a="lsed" data-id="${id}">Edit</button></div>`).join('')}<button class="b p" style="margin-top:10px" data-a="lsnew">+ New saved list</button></div>
   ${uid?`<div class="card"><b>Apple Watch</b><p class="m">See today’s calories and tick off shopping items from your Apple Watch, using two shortcuts in Apple’s Shortcuts app. The instructions explain how to set them up.</p><p class="m">The shortcuts need your access code. It lets them read and change your Morsel data, so only paste it into Shortcuts on your own phone, and don’t share it.</p><button class="b p" data-a="wcode">Copy access code</button><a class="b" style="display:inline-block;text-decoration:none" href="https://github.com/Katana-Ha/morsel/blob/main/WATCH.md" target="_blank" rel="noopener">Setup instructions</a></div>`:''}
   <div class="card"><b>Paste a recipe</b><p class="m">Paste the ingredients and method together, from a book, website or note. I’ll split them into sections for you to check before saving.</p><textarea id="pt" placeholder="Paste recipe text here"></textarea><button class="b p" data-a="ptx">Split into sections</button></div>
@@ -1079,7 +1101,7 @@ document.addEventListener('click',async e=>{
   if(a==='signin'){err='';try{await RB.signIn()}catch(x){err=authErr(x)}}
   else if(a==='signout'){await RB.signOut();location.reload();return}
   else if(a==='sclr'){const i=b.parentNode.querySelector('input');if(i){i.value='';i.dispatchEvent(new Event('input',{bubbles:true}));if(document.activeElement!==i)i.focus()}return}
-  else if(a==='tab'){tab=id;nc=null;lsOpen=false;edit=null;vw=null;pick=null;rch=false;sl=null;sdOpen=false;impm=null;rsd=false;dview=null;afo=null;moreSec=null;userNav=true;msg=''}
+  else if(a==='tab'){tab=id;nc=null;lsOpen=false;rcOpen=false;edit=null;vw=null;pick=null;rch=false;sl=null;sdOpen=false;impm=null;rsd=false;dview=null;afo=null;moreSec=null;userNav=true;msg=''}
   else if(a==='open'){vw=id;vwst=[];mult=SC[id]||1}
   else if(a==='mset'){mult=+id;saveSc()}
   else if(a==='eopen'){openEntry(id);return}
@@ -1234,6 +1256,21 @@ document.addEventListener('click',async e=>{
   else if(a==='slp'){sl=id;lsel={}}
   else if(a==='lgo'){const l=LS[sl],t=toSel();if(l)lsItems(l).filter((x,i)=>lsel[i]!==false).forEach(x=>xAdd(x,t));setList(t);sl=null;tab='shop'}
   else if(a==='lsopen')lsOpen=!lsOpen;
+  else if(a==='rcopen')rcOpen=!rcOpen;
+  else if(a==='rcpick')setRcat(id);
+  else if(a==='rcnew'){rcOpen=false;openRC('')}
+  else if(a==='rcman'){rcOpen=false;tab='imp';moreSec='Recipe categories';msg=''}
+  else if(a==='rced')openRC(id);
+  else if(a==='rcsv'){
+    const nm=$('#rcn').value.trim()||'Category',d=rcDefs();let k=id;
+    if(!k){k=Math.random().toString(36).slice(2,10);d[k]={name:nm,t:Date.now()}}else d[k]=Object.assign({},d[k],{name:nm});
+    S2.rcats={cats:d};db.doc('settings/rcats').set({cats:d});if(!id&&tab==='recipes')setRcat(k);$('#md').style.display='none';if(document.activeElement)document.activeElement.blur();
+  }
+  else if(a==='rcdel'){const n=rcs().filter(r=>rcOf(r)===id).length;$('#md').innerHTML=`<div class="card" style="max-width:320px;width:100%"><b>Delete this category?</b><p class="m">“${esc((rcDefs()[id]||{}).name)}” will be removed for everyone using this app.${n?` Its ${n} recipe${n===1?' moves':'s move'} to Whole recipes. No recipes are deleted.`:''}</p><button class="b p" style="background:#b91c1c;border-color:#b91c1c" data-a="rcdelgo" data-id="${esc(id)}">Delete</button><button class="b" data-a="tx">Cancel</button></div>`}
+  else if(a==='rcdelgo'){
+    if(id&&id!=='whole'){rcs().filter(r=>r.cat===id).forEach(r=>db.doc('recipes/'+r.id).update({cat:''}));const d=rcDefs();delete d[id];S2.rcats={cats:d};db.doc('settings/rcats').set({cats:d});if(rcat===id)setRcat('all')}
+    $('#md').style.display='none';
+  }
   else if(a==='lpick')setList(id);
   else if(a==='lnew'){lsOpen=false;openSL('')}
   else if(a==='lman'){lsOpen=false;tab='imp';moreSec='Shopping lists';msg=''}
@@ -1296,6 +1333,7 @@ document.addEventListener('click',async e=>{
   else if(a==='delgo'){const rid=id||edit;Object.entries(PL).filter(([k,p])=>p.rid===rid).forEach(([k])=>db.doc('plan/'+k).delete());db.doc('recipes/'+rid).delete();edit=null;vw=null;$('#md').style.display='none'}
   else if(a==='sv'){
     const v={title:$('#f1').value.trim()||'Untitled',servings:+$('#f2').value||4,ing:$('#f3').value,method:$('#f4').value,src:$('#f5').value,img:fimg||''};
+    if($('#f6'))v.cat=$('#f6').value==='whole'?'':$('#f6').value;
     if(fnut){v.nut=fnut;v.nutSel=fnsel||[]}
     if(edit==='new'){add(v);draft=null}else db.doc('recipes/'+edit).update(Object.assign(v,{want:v.servings}));fimg=null;fv=null;impm=null;
     edit=null;
