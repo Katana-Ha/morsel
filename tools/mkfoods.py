@@ -5,7 +5,7 @@
 import csv, json, sys, re, os
 base, out = sys.argv[1], sys.argv[2]
 sr = os.path.join(base, 'sr', 'FoodData_Central_sr_legacy_food_csv_2018-04')
-KEEP = {1,2,4,5,9,10,11,12,13,15,16,17,20}
+KEEP = {1,2,4,5,6,9,10,11,12,13,14,15,16,17,18,19,20}
 rd = lambda f: csv.DictReader(open(os.path.join(sr, f), encoding='utf-8'))
 units = {r['id']: r['name'] for r in rd('measure_unit.csv')}
 foods = {r['fdc_id']: r['description'] for r in rd('food.csv') if int(r['food_category_id'] or 0) in KEEP}
