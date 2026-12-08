@@ -78,14 +78,15 @@ Make a new shortcut named **Morsel shopping**.
     - **Get Dictionary Value**: Get **Value** for **Repeat Item** in **Items**.
     - **Get Dictionary Value**: Get **Value** for `stringValue` in **Dictionary Value**.
     - **Set Variable**: name it `ID`.
+    - **Text**: type exactly this, on one line:
+      `{"fields":{"on":{"booleanValue":true},"w":{"booleanValue":true}}}`
     - **Get Contents of URL**
       - URL: `https://firestore.googleapis.com/v1/projects/recipefoodlogginggroceriesapp/databases/(default)/documents/checks/`, then the **ID** variable.
       - Method: **PATCH**.
-      - Header: `Authorization` = `Bearer ` and the **Token** variable.
-      - Request Body: **JSON**.
-        - Add a field of type **Dictionary** with key `fields`.
-        - Inside it, add a **Dictionary** with key `on`, and inside that a **Boolean** with key `booleanValue` set to **True**.
-        - Inside `fields`, also add a **Dictionary** with key `w`, and inside that a **Boolean** with key `booleanValue` set to **True**.
+      - Headers:
+        - `Authorization` = `Bearer ` and the **Token** variable.
+        - `Content-Type` = `application/json`
+      - Request Body: **File**, then choose the **Text** from the step above.
 13. **End Repeat**.
 14. **Show Result**: `Ticked`.
 
@@ -106,6 +107,14 @@ This means Morsel's data server sent back an error instead of your data. To see 
 - **INVALID_ARGUMENT** or **Invalid path**: the Uid is empty, so the URL contains `users//watch`. Check step 5.
 
 Remove the Quick Look once it works.
+
+## If ticking says "Ticked" but nothing changes in Morsel
+
+The shortcut says Ticked even when the data server rejects the change. Add a **Quick Look** straight after the PATCH **Get Contents of URL** step and tick one item:
+
+- **INVALID_ARGUMENT** or **Invalid JSON payload**: the request body is wrong. Use the **Text** and **File** body from step 12, and check the `Content-Type` header.
+- **PERMISSION_DENIED**: check the Token header, as above.
+- If it shows the item's ID with `on` and `w`, it worked. Open Morsel to see it ticked.
 
 ## How it works and limits
 
