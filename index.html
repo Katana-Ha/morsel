@@ -1465,7 +1465,7 @@ function fit(){
   // Typing in the page (e.g. Edit recipe): add room at the bottom so the last fields can scroll above the keyboard.
   const mn=document.querySelector('main'),inSc=!!(ae&&sc&&sc.contains(ae)&&/INPUT|TEXTAREA|SELECT/.test(ae.tagName)),kbh=Math.max(0,h-vh);
   if(mn)mn.style.paddingBottom=(inSc&&kbh>100)?'calc(230px + '+kbh+'px)':'';
-  const md=$('#md');if(md){const o=vv?vv.offsetTop:0;md.style.top='calc(max(env(safe-area-inset-top,0px),2px) + '+o+'px)';md.style.bottom='auto';md.style.height='calc('+vh+'px - max(env(safe-area-inset-top,0px),2px))'}
+  const md=$('#md');if(md){const o=vv?vv.offsetTop:0;md.style.top='calc(max(env(safe-area-inset-top,0px),2px) + '+o+'px)';const st=$('#stb');if(st)st.style.top=o+'px';md.style.bottom='auto';md.style.height='calc('+vh+'px - max(env(safe-area-inset-top,0px),2px))'}
 }
 // When typing in a popup, scroll its card so the box being typed in sits in view above the keyboard.
 function scReveal(){
