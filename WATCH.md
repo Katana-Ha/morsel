@@ -75,7 +75,7 @@ Make a new shortcut named **Morsel shopping**.
     - Prompt: `Tick off`.
     - Turn on **Select Multiple**.
 12. **Repeat with Each** item in **Chosen Item**:
-    - **Get Dictionary Value**: Get **Value** for **Repeat Item** in **Items**.
+    - **Get Dictionary Value**: Get **Value** for **Repeat Item** in **Items**. Pick Repeat Item with **Select Variable**; don't type the words.
     - **Get Dictionary Value**: Get **Value** for `stringValue` in **Dictionary Value**.
     - **Set Variable**: name it `ID`.
     - **Text**: type exactly this, on one line:
@@ -113,7 +113,7 @@ Remove the Quick Look once it works.
 The shortcut says Ticked even when the data server rejects the change. Add a **Quick Look** straight after the PATCH **Get Contents of URL** step and tick one item:
 
 - **INVALID_ARGUMENT** or **Invalid JSON payload**: the request body is wrong. Use the **Text** and **File** body from step 12, and check the `Content-Type` header.
-- **Document name … lacks "/"**: the ID is empty. In the first **Get Dictionary Value** inside the Repeat, make sure the key is **Repeat Item** and the dictionary is the **Items** variable (Shortcuts often fills in Repeat Item as the dictionary). The next step must read `stringValue` from that **Dictionary Value**.
+- **Document name … lacks "/"**: the ID is empty. In the first **Get Dictionary Value** inside the Repeat, make sure the key is the **Repeat Item** variable, selected with **Select Variable** rather than typed as text, and the dictionary is the **Items** variable. The next step must read `stringValue` from that **Dictionary Value**.
 - **PERMISSION_DENIED**: check the Token header, as above.
 - If it shows the item's ID with `on` and `w`, it worked. Open Morsel to see it ticked.
 
