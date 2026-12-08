@@ -394,10 +394,25 @@ function dtg0(){const t=DI.targets||{},kcal=+t.kcal||2000,c=+t.c||45,f=+t.f||30,
 function msum(s){return 'Carbs '+rn(s.c)+' g · Fat '+rn(s.f)+' g · Protein '+rn(s.p)+' g · '+rn(s.kcal)+' kcal'}
 function dlabel(s){return pdate(s).toLocaleDateString(undefined,{weekday:'long',day:'numeric',month:'long'})}
 function defMeal(){const n=new Date(),h=n.getHours()+n.getMinutes()/60;return h<10?'b':h<11.5?'ms':h<14?'l':h<17?'as':h<20?'d':'ds'}
+// Logging streak: consecutive days with food logged, ending today (or yesterday if today
+// is still empty). DI.streak {from,upto} carries days logged before Morsel, set in More.
+const dayN=x=>Math.round(pdate(x).getTime()/864e5);
+function stkEnd(){const td=ymd(new Date()),has=Object.values(DI).some(e=>e.k==='e'&&e.date===td);return has?td:addD(td,-1)}
+function streak(){
+  const ds=new Set(Object.values(DI).filter(e=>e.k==='e').map(e=>e.date)),sk=DI.streak&&DI.streak.from&&DI.streak.upto?DI.streak:null;
+  let d=stkEnd(),n=0;
+  for(let i=0;i<50000;i++){
+    if(sk&&d>=sk.from&&d<=sk.upto){n+=dayN(d)-dayN(sk.from)+1;break}
+    if(!ds.has(d))break;n++;d=addD(d,-1);
+  }
+  return n;
+}
+const FLAME=`<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="#f97316" d="M12 2c.5 3.2-1.2 5-2.7 6.7C7.8 10.4 6 12.3 6 15a6 6 0 0 0 12 0c0-2.6-1.2-4.6-2.6-6.2-.3 1.5-1 2.6-2.1 3.2.4-3.6-.6-7.4-1.3-10z"/><path fill="#fbbf24" d="M12 13c-.9 1.2-2.4 2.2-2.4 4a2.4 2.4 0 0 0 4.8 0c0-1.5-1.2-2.6-2.4-4z"/></svg>`;
+function stkBadge(){const n=streak();if(!n)return '';return `<button data-a="stkgo" aria-label="${n} day logging streak" style="display:flex;align-items:center;gap:3px;background:none;border:0;padding:0;margin:0;font:inherit;color:inherit;cursor:pointer">${n>365?FLAME:''}<b>${n.toLocaleString()}</b><span class="m">${n===1?'day':'days'}</span></button>`}
 function dsumCard(date){
   const s=dsum(dents(date)),t=dtg();
   const col=(lab,v,g,c)=>`<div style="flex:1;min-width:0"><div class="m">${lab}</div><div><b>${rn(v)}</b><span class="m"> / ${rn(g)} g</span></div><div class="bar"><i style="width:${Math.min(100,g?v/g*100:0)}%;background:${c}"></i></div></div>`;
-  return `<div class="card"><div class="m">Calories · ${esc(planName())}</div><div><b style="font-size:30px">${rn(s.kcal).toLocaleString()}</b><span class="m"> / ${t.kcal.toLocaleString()} kcal</span></div><div class="bar" style="height:8px"><i style="width:${Math.min(100,s.kcal/t.kcal*100)}%;background:var(--ac)"></i></div><div style="display:flex;gap:14px;margin-top:14px">${col('Carbs',s.c,t.cg,'#d97706')}${col('Fat',s.f,t.fg,'#7c3aed')}${col('Protein',s.p,t.pg,'#0d9488')}</div></div>`;
+  return `<div class="card"><div style="display:flex;align-items:center;justify-content:space-between;gap:8px"><div class="m">Calories · ${esc(planName())}</div>${stkBadge()}</div><div><b style="font-size:30px">${rn(s.kcal).toLocaleString()}</b><span class="m"> / ${t.kcal.toLocaleString()} kcal</span></div><div class="bar" style="height:8px"><i style="width:${Math.min(100,s.kcal/t.kcal*100)}%;background:var(--ac)"></i></div><div style="display:flex;gap:14px;margin-top:14px">${col('Carbs',s.c,t.cg,'#d97706')}${col('Fat',s.f,t.fg,'#7c3aed')}${col('Protein',s.p,t.pg,'#0d9488')}</div></div>`;
 }
 function dstrip(){
   const d=pdate(ddate),mon=addD(ddate,-((d.getDay()+6)%7)),days=[0,1,2,3,4,5,6].map(i=>addD(mon,i)),L=['M','T','W','T','F','S','S'],td=ymd(new Date());
@@ -675,7 +690,7 @@ async function saveFile(name,text){
 function buildBackup(){
   const arr=o=>Object.entries(o).map(([id,v])=>Object.assign({id},v));
   const di=Object.entries(DI).map(([id,v])=>Object.assign({id},v));
-  return{app:'recipe-box',version:2,exported:new Date().toISOString(),recipes:arr(RC),pantry:arr(P),extras:arr(X),lists:arr(LS),settings:{usuals:S2.usuals||null,cats:S2.cats||null,shoplists:S2.shoplists||null,rcats:S2.rcats||null},diary:{foods:di.filter(e=>e.k==='food'),meals:di.filter(e=>e.k==='meal'),entries:di.filter(e=>e.k==='e'),targets:DI.targets||null,prefs:DI.prefs||null}};
+  return{app:'recipe-box',version:2,exported:new Date().toISOString(),recipes:arr(RC),pantry:arr(P),extras:arr(X),lists:arr(LS),settings:{usuals:S2.usuals||null,cats:S2.cats||null,shoplists:S2.shoplists||null,rcats:S2.rcats||null},diary:{foods:di.filter(e=>e.k==='food'),meals:di.filter(e=>e.k==='meal'),entries:di.filter(e=>e.k==='e'),targets:DI.targets||null,prefs:DI.prefs||null,streak:DI.streak||null}};
 }
 async function restoreAll(o){
   const strip=x=>{const y=Object.assign({},x);delete y.id;return y};
@@ -705,6 +720,7 @@ async function restoreAll(o){
     for(const e of (d.entries||[])){if(he.has([e.date,e.meal,e.name,e.qty,e.t].join('|')))continue;push('diary entries',db.collection(pa).add(strip(e)))}
     if(d.targets&&!DI.targets)jobs.push(db.doc(pa+'/targets').set(strip(d.targets)));
     if(d.prefs&&!DI.prefs)jobs.push(db.doc(pa+'/prefs').set(strip(d.prefs)));
+    if(d.streak&&!DI.streak)jobs.push(db.doc(pa+'/streak').set(strip(d.streak)));
   }else if(d&&!uid)note=' Diary data was skipped because you aren\u2019t signed in.';
   await Promise.all(jobs);
   const parts=Object.entries(n).map(([k,v])=>v+' '+k);
@@ -1033,7 +1049,7 @@ function moreV(){
   }
   const ts=parts.map(title);
   if(uid)ts.push('Saved foods');
-  const G=[['week','Diary',['Nutrition targets','Saved foods']],['shop','Shop',['Shopping lists','Saved lists']],['recipes','Recipes',['Recipe categories','Older version']],['imp','General',['Opens on','Account','Apple Watch','Backup/Restore']]];
+  const G=[['week','Diary',['Nutrition targets','Saved foods','Logging streak']],['shop','Shop',['Shopping lists','Saved lists']],['recipes','Recipes',['Recipe categories','Older version']],['imp','General',['Opens on','Account','Apple Watch','Backup/Restore']]];
   const used=new Set(G.flatMap(g=>g[2])),rest=ts.filter(t=>!used.has(t));
   if(rest.length)G[3][2]=G[3][2].concat(rest);
   return G.map(([ic,nm,its])=>{const r=its.filter(t=>ts.includes(t));return r.length?`<div class="mgh">${ICO[ic]}<span>${nm}</span></div><div class="card mgc">${r.map(t=>`<button class="mgr" data-a="msec" data-id="${esc(t)}"><b>${esc(LBL[t]||t)}</b><span style="color:var(--mut);font-size:20px">›</span></button>`).join('')}</div>`:''}).join('');
@@ -1047,6 +1063,7 @@ function imp0(){
   return `<div class="card"><b>Shopping lists</b><p class="m">Separate lists on the Shop tab, like weekly groceries and things for the house. Switch between them by tapping the list name at the top of Shop.</p>${shopLists().map(l=>`<div class="row"><span>${esc(l.name)} <span class="m">· ${(n=>n+' item'+(n===1?'':'s'))(shop(l.id).length)}${l.pantry?' · pantry':''}</span></span><button class="b" data-a="sled" data-id="${esc(l.id)}">Edit</button></div>`).join('')}<button class="b p" style="margin-top:10px" data-a="lnew">+ New list</button></div>
   <div class="card"><b>Recipe categories</b><p class="m">Group recipes, like whole recipes and components. Switch between them by tapping the name at the top of Recipes, and set a recipe’s category when you edit it.</p>${rcList().map(c=>`<div class="row"><span>${esc(c.name)} <span class="m">· ${(n=>n+' recipe'+(n===1?'':'s'))(rcs().filter(r=>rcOf(r)===c.id).length)}</span></span><button class="b" data-a="rced" data-id="${esc(c.id)}">Edit</button></div>`).join('')}<button class="b p" style="margin-top:10px" data-a="rcnew">+ New category</button></div>
   <div class="card"><b>Saved lists</b><p class="m">Save groups of items, like staples you check before shopping, then add some or all of them to your shopping list from the Shop tab.</p>${Object.entries(LS).sort((a,b)=>(a[1].name||'').localeCompare(b[1].name||'')).map(([id,l])=>`<div class="row"><span>${esc(l.name)} <span class="m">· ${lsItems(l).length} items</span></span><button class="b" data-a="lsed" data-id="${id}">Edit</button></div>`).join('')}<button class="b p" style="margin-top:10px" data-a="lsnew">+ New saved list</button></div>
+  ${uid?`<div class="card"><b>Logging streak</b><p class="m">The number at the top of the Diary counts the days in a row you’ve logged food. A day with nothing logged starts it again. Today doesn’t break it until the day is over.</p><p class="m">If you logged food somewhere else before Morsel, enter your current streak here and Morsel will carry on from it.</p><div class="m" style="font-size:12px">Current streak (days)</div><input id="stkn" type="number" inputmode="numeric" min="0" value="${streak()}"><button class="b p" data-a="stksv">Save streak</button></div>`:''}
   ${uid?`<div class="card"><b>Apple Watch</b><p class="m">See today’s calories and tick off shopping items from your Apple Watch, using two shortcuts in Apple’s Shortcuts app. The instructions explain how to set them up.</p><p class="m">The shortcuts need your access code. It lets them read and change your Morsel data, so only paste it into Shortcuts on your own phone, and don’t share it.</p><button class="b p" data-a="wcode">Copy access code</button><a class="b" style="display:inline-block;text-decoration:none" href="https://github.com/Katana-Ha/morsel/blob/main/WATCH.md" target="_blank" rel="noopener">Setup instructions</a></div>`:''}
   <div class="card"><b>Paste a recipe</b><p class="m">Paste the ingredients and method together, from a book, website or note. I’ll split them into sections for you to check before saving.</p><textarea id="pt" placeholder="Paste recipe text here"></textarea><button class="b p" data-a="ptx">Split into sections</button></div>
   <div class="card"><b>From a website</b><p class="m">Paste the recipe’s web address. Most recipe sites include recipe data that is read automatically, with the photo. You can check everything before saving.</p>
@@ -1125,6 +1142,10 @@ document.addEventListener('click',async e=>{
   else if(a==='msec'){moreSec=id;msg=''}
   else if(a==='wcode'){const t=RB.token&&RB.token();if(!t)msg='Couldn’t get the code. Sign out and in again, then try again.';else{try{await navigator.clipboard.writeText(t);msg='Access code copied. Paste it into the shortcuts.'}catch(x){msg='Couldn’t copy. Your access code is: '+t}}}
   else if(a==='mback'){moreSec=null;msg=''}
+  else if(a==='stkgo'){tab='imp';moreSec='Logging streak';msg='';window.scrollTo(0,0)}
+  else if(a==='stksv'){if(uid){const n=Math.max(0,Math.floor(+$('#stkn').value||0)),end=stkEnd(),ref=db.doc('data/users/'+uid+'/streak');
+    if(n>0)await ref.set({k:'streak',from:addD(end,-(n-1)),upto:end});else if(DI.streak)await ref.delete();
+    msg='Streak saved: '+n.toLocaleString()+(n===1?' day.':' days.')}}
   else if(a==='tsv2'){if(uid)await saveTargets();else msg='Sign in to save your targets.'}
   else if(a==='tact'){if(uid)await saveTargets(id)}
   else if(a==='fpick'){snapAf();afo.fid=id;afo.amt='1';toTop()}
