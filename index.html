@@ -120,7 +120,7 @@ select{width:100%;padding:10px;border:1px solid var(--bd);border-radius:8px;back
 .pl.sm,.card.mty .pl{width:30px;height:30px}.pl.sm svg,.card.mty .pl svg{width:16px;height:16px}
 .card.mfl{padding-top:6px}
 .card.mfl .mhd{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:30px}
-#stb{position:fixed;top:0;left:0;right:0;height:env(safe-area-inset-top,0px);background:var(--bg);z-index:25;pointer-events:none}
+#stb{position:fixed;top:0;left:0;right:0;height:max(env(safe-area-inset-top,0px),2px);background:var(--bg);z-index:25}
 #md>.card{max-height:100%!important;overflow:auto;-webkit-overflow-scrolling:touch}
 #sr{display:none;position:fixed;left:0;right:0;z-index:9;background:var(--bg);border-top:1px solid var(--bd);overflow:auto;padding:12px 14px 2px}
 input,textarea{width:100%;padding:10px;border:1px solid var(--bd);border-radius:8px;background:var(--bg);color:var(--fg);font:inherit;margin:4px 0 8px}
@@ -1465,7 +1465,7 @@ function fit(){
   // Typing in the page (e.g. Edit recipe): add room at the bottom so the last fields can scroll above the keyboard.
   const mn=document.querySelector('main'),inSc=!!(ae&&sc&&sc.contains(ae)&&/INPUT|TEXTAREA|SELECT/.test(ae.tagName)),kbh=Math.max(0,h-vh);
   if(mn)mn.style.paddingBottom=(inSc&&kbh>100)?'calc(230px + '+kbh+'px)':'';
-  const md=$('#md');if(md){const o=vv?vv.offsetTop:0;md.style.top='calc(env(safe-area-inset-top,0px) + '+o+'px)';md.style.bottom='auto';md.style.height='calc('+vh+'px - env(safe-area-inset-top,0px))'}
+  const md=$('#md');if(md){const o=vv?vv.offsetTop:0;md.style.top='calc(max(env(safe-area-inset-top,0px),2px) + '+o+'px)';md.style.bottom='auto';md.style.height='calc('+vh+'px - max(env(safe-area-inset-top,0px),2px))'}
 }
 // When typing in a popup, scroll its card so the box being typed in sits in view above the keyboard.
 function scReveal(){
@@ -1566,6 +1566,8 @@ document.addEventListener('touchmove',e=>{if(!lp)return;const t=e.touches[0];if(
 document.addEventListener('contextmenu',e=>{const el=e.target.closest('.row[data-sw="shop"],.row.pr');if(el){e.preventDefault();lpAct(el)}});
 document.addEventListener('keydown',e=>{if(e.key==='Enter'&&(e.target.id==='fnm'||e.target.id==='afn')){e.preventDefault();flLook(e.target.id==='afn'?'q':'f');return}if(e.key==='Enter'&&/^flg[fq]$/.test(e.target.id)){e.preventDefault();const b=e.target.parentNode.querySelector('[data-a="flgram"]');if(b)b.click();return}if(e.key==='Enter'&&e.target.id==='hu'){e.preventDefault();const b=document.querySelector('[data-a="hurl"]');if(b)b.click();return}if(e.key==='Enter'&&(e.target.id==='xa'||e.target.id==='pa')){e.preventDefault();const b=document.querySelector('.addbar button');if(b)b.click()}});
 document.addEventListener('touchcancel',()=>swEnd(false));
+// The strip at the top (#stb) keeps popups off the top edge, so iOS doesn't tint the status bar
+// to the popup's dark backdrop (the strip is 2px when the app sits below the status bar).
 // Home Screen app: iOS can leave the status bar strip dark after a popup closes, so repaint it.
 (()=>{const md=$('#md'),st=$('#stb');if(!md||!st)return;let was=false;
   new MutationObserver(()=>{const o=md.style.display==='flex';if(was&&!o){st.style.opacity='.99';requestAnimationFrame(()=>requestAnimationFrame(()=>{st.style.opacity=''}))}was=o}).observe(md,{attributes:true,attributeFilter:['style']});
