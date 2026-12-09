@@ -241,6 +241,40 @@ async function tick(id,on){
       if(p.has&&nq>0.001)await db.doc('pantry/'+pid).set(Object.assign({},p,{q:nq}));else await db.doc('pantry/'+pid).delete()}
   }
 }
+// ---- Pantry: out, and taking ingredients off when a recipe is cooked ----
+// name for matching: "Red onions, diced (large)" -> "red onion"
+const pnm=s=>String(s||'').toLowerCase().replace(/\([^)]*\)/g,' ').split(',')[0].replace(/[^a-z\s]/g,' ').trim().split(/\s+/).map(w=>w.length>3?w.replace(/oes$/,'o').replace(/ies$/,'y').replace(/([^s])s$/,'$1'):w).join(' ');
+// pantry item for an ingredient name: same name, or the ingredient ends with it ("red onion" uses "onion")
+function pMatch(n){const a=pnm(n);if(!a)return null;let best=null,bl=0;
+  for(const [id,pi] of Object.entries(P)){const b=pnm(pi.n);if(!b)continue;if(a===b)return id;if(a.endsWith(' '+b)&&b.length>bl){best=id;bl=b.length}}return best}
+function pConv(q,u,t){if(u===t)return q;const M={g:1,kg:1000,oz:28.35,lb:453.6},V={ml:1,l:1000,tsp:5,tbsp:15,cup:250};
+  if(M[u]&&M[t])return q*M[u]/M[t];if(V[u]&&V[t])return q*V[u]/V[t];return null}
+const pList=()=>(shopLists().find(l=>l.pantry)||shopLists()[0]);
+// remove from the pantry and put on the shopping list (unless it's already there); returns the new list item's id
+async function pantryOut(id,it){it=it||P[id];if(!it)return null;await db.doc('pantry/'+id).delete();
+  const l=pList();if(shop(l.id).some(x=>pnm(x.n)===pnm(it.n)))return null;const ref=await xAdd(it.n,l.id);return ref&&ref.id||null}
+function cookedWhen(t){const d=new Date(t),td=ymd(new Date()),dy=ymd(d);if(dy===td)return 'today';if(dy===addD(td,-1))return 'yesterday';
+  if(Date.now()-t<6*864e5)return 'on '+d.toLocaleDateString('en-NZ',{weekday:'long'});return 'on '+d.toLocaleDateString('en-NZ',{day:'numeric',month:'short'})}
+// Take a recipe's ingredients off the pantry (scaled), mark it cooked, and offer Undo
+async function cookIt(rid,scale,quiet){
+  const r=RC[rid];if(!r)return;const W={},prev={};
+  for(const line of String(r.ing||'').split('\n')){const t=line.trim();if(!t||/:$/.test(t)||/\[\[/.test(t))continue;
+    const p=parseIng(t);if(p.q==null||!p.n)continue;const id=pMatch(p.n);if(!id)continue;
+    const pi=W[id]||P[id];if(!pi||!pi.has||!(pi.q>0))continue;const amt=pConv(p.q*(scale||1),p.u,pi.u);if(amt==null)continue;
+    if(!prev[id])prev[id]=Object.assign({},P[id]);W[id]=Object.assign({},pi,{q:pi.q-amt})}
+  const was=r.cooked||null;db.doc('recipes/'+rid).update({cooked:Date.now()});
+  const ids=Object.keys(W),outs=[],added=[];
+  for(const id of ids){if(W[id].q<=0.001){outs.push(W[id].n);const x=await pantryOut(id,prev[id]);if(x)added.push(x)}else db.doc('pantry/'+id).set(Object.assign({},W[id],{q:Math.round(W[id].q*1000)/1000}))}
+  if(!ids.length){if(!quiet)showUndo('',()=>{db.doc('recipes/'+rid).update({cooked:was})},'Marked as cooked. None of its ingredients are in the pantry with an amount.');return}
+  showUndo('',()=>{ids.forEach(id=>db.doc('pantry/'+id).set(prev[id]));added.forEach(x=>db.doc('extras/'+x).delete());db.doc('recipes/'+rid).update({cooked:was})},
+    'Took '+ids.length+' item'+(ids.length===1?'':'s')+' from the pantry'+(outs.length?' · out of '+outs.join(', '):''));
+}
+// Logging a recipe in the diary counts as cooking it, unless it was cooked in the last week (then ask)
+function cookAsk(rid){const r=RC[rid];if(!r)return;
+  if(r.cooked&&Date.now()-r.cooked<7*864e5){
+    $('#md').innerHTML=`<div class="card" style="max-width:340px;width:100%"><b>Is this a new batch?</b><p class="m">You cooked ${esc(r.title)} ${esc(cookedWhen(r.cooked))}. If you’re eating from that batch, nothing more is taken from the pantry.</p><button class="b p" data-a="ckyes" data-id="${esc(rid)}">I cooked it again</button><button class="b" data-a="tx">It’s from that batch</button></div>`;
+    $('#md').style.display='flex';return}
+  cookIt(rid,1,true)}
 async function pantryAdd(text){
   const p=parseIng(text);if(!p.n)return;const id=sid(key(p)),o=P[id];
   await db.doc('pantry/'+id).set({n:p.n,u:p.u,has:!!(p.q!=null||(o&&o.has)),q:((o&&o.q)||0)+(p.q||0)});
@@ -1017,8 +1051,8 @@ function pickV(){
 }
 function detail(){
   const r=Object.assign({},RC[vw],{wk:Object.values(PL).some(p=>p.rid===vw)});
-  return `<button class="b" data-a="back">← Back</button><button class="b" data-a="edit" data-id="${vw}">Edit</button><button class="b ${r.wk?'p':''}" data-a="wk" data-id="${vw}">Log meal</button><button class="b p" data-a="toshop" data-id="${vw}">Add to shopping list</button>
-  <h2 style="margin:14px 0 2px">${esc(r.title)}</h2><div class="m">Serves ${esc(Math.round((+r.servings||1)*mult*100)/100)}${mult!==1?' (×'+(+mult.toFixed(2))+')':''}</div><div style="margin:10px 0 0">${[[0.125,'⅛×'],[0.25,'¼×'],[1/3,'⅓×'],[0.5,'½×'],[1,'1×'],[2,'2×']].map(([v,l])=>`<button class="b ${mult===v?'p':''}" data-a="mset" data-id="${v}">${l}</button>`).join('')}<input class="n" type="number" step="any" min="0.1" value="${+mult.toFixed(3)}" data-a="mult" style="width:80px"></div>${r.nut?`<div class="card" style="margin:10px 0 0;padding:6px 12px"><div style="display:flex;align-items:center;margin:0 0 2px"><div class="m" style="font-size:11px;margin:0;line-height:1.2;flex:1">Nutrition per serving${r.nut.g?' · '+rn(r.nut.g)+' g':''}</div><button data-a="ncgo" data-id="${vw}" style="background:none;border:0;padding:0;margin:0;font:inherit;font-size:11px;color:var(--ac);cursor:pointer">Recalculate</button></div><div style="display:flex;gap:8px;text-align:center">${[[rn(r.nut.calories),'kcal'],[rn(r.nut.carbs_g)+' g','Carbs'],[rn(r.nut.fat_g)+' g','Fat'],[rn(r.nut.protein_g)+' g','Protein']].map(([v,l])=>`<div style="flex:1;min-width:0;line-height:1.15"><div style="font-size:14px;font-weight:600">${v}</div><div class="m" style="font-size:11px;margin:0">${l}</div></div>`).join('')}</div></div>`:`<button class="b" style="margin:10px 0 0" data-a="ncgo" data-id="${vw}">Calculate nutrition</button>`}
+  return `<button class="b" data-a="back">← Back</button><button class="b" data-a="edit" data-id="${vw}">Edit</button><button class="b ${r.wk?'p':''}" data-a="wk" data-id="${vw}">Log meal</button><button class="b ib" style="width:40px;height:35px;padding:0;vertical-align:top" data-a="cook" data-id="${vw}" title="Cooked it" aria-label="Cooked it: take the ingredients off the pantry">${ic('<path d="M4 11h16v4.5A4.5 4.5 0 0 1 15.5 20h-7A4.5 4.5 0 0 1 4 15.5z"/><path d="M2 11h2M20 11h2"/><path d="M9 3.5c-1 1.2 1 2.3 0 3.5M15 3.5c-1 1.2 1 2.3 0 3.5M12 3c-1 1.2 1 2.3 0 3.5"/>')}</button><button class="b p ib" style="width:40px;height:35px;padding:0;vertical-align:top" data-a="toshop" data-id="${vw}" title="Add to shopping list" aria-label="Add to shopping list">${ic('<circle cx="9" cy="20" r="1.4"/><circle cx="17" cy="20" r="1.4"/><path d="M2 4h3l2.4 11h10.4l1.4-6"/><path d="M16 2.5v6M13 5.5h6"/>')}</button>
+  <h2 style="margin:14px 0 2px">${esc(r.title)}</h2><div class="m">Serves ${esc(Math.round((+r.servings||1)*mult*100)/100)}${mult!==1?' (×'+(+mult.toFixed(2))+')':''}${r.cooked?' · Cooked '+esc(cookedWhen(r.cooked)):''}</div><div style="margin:10px 0 0">${[[0.125,'⅛×'],[0.25,'¼×'],[1/3,'⅓×'],[0.5,'½×'],[1,'1×'],[2,'2×']].map(([v,l])=>`<button class="b ${mult===v?'p':''}" data-a="mset" data-id="${v}">${l}</button>`).join('')}<input class="n" type="number" step="any" min="0.1" value="${+mult.toFixed(3)}" data-a="mult" style="width:80px"></div>${r.nut?`<div class="card" style="margin:10px 0 0;padding:6px 12px"><div style="display:flex;align-items:center;margin:0 0 2px"><div class="m" style="font-size:11px;margin:0;line-height:1.2;flex:1">Nutrition per serving${r.nut.g?' · '+rn(r.nut.g)+' g':''}</div><button data-a="ncgo" data-id="${vw}" style="background:none;border:0;padding:0;margin:0;font:inherit;font-size:11px;color:var(--ac);cursor:pointer">Recalculate</button></div><div style="display:flex;gap:8px;text-align:center">${[[rn(r.nut.calories),'kcal'],[rn(r.nut.carbs_g)+' g','Carbs'],[rn(r.nut.fat_g)+' g','Fat'],[rn(r.nut.protein_g)+' g','Protein']].map(([v,l])=>`<div style="flex:1;min-width:0;line-height:1.15"><div style="font-size:14px;font-weight:600">${v}</div><div class="m" style="font-size:11px;margin:0">${l}</div></div>`).join('')}</div></div>`:`<button class="b" style="margin:10px 0 0" data-a="ncgo" data-id="${vw}">Calculate nutrition</button>`}
   <div class="cols"><div class="card" style="margin-top:12px;font-size:18px"><b style="color:var(--ac)">Ingredients</b><pre>${lk(heads(mult===1?r.ing:(r.ing||'').split('\n').map(l=>l.trim()?scaled(l.trim(),mult):'').join('\n')))}</pre></div>
   <div class="card" style="font-size:18px"><b style="color:var(--ac)">Instructions</b><pre>${lk(timeify(r.method))}</pre></div></div>${r.src?`<p class="m" style="margin:6px 2px 0;overflow-wrap:anywhere">Source: ${/^https?:\/\/\S+$/i.test(r.src.trim())?`<a href="${esc(r.src.trim())}" target="_blank" rel="noopener" style="color:var(--ac)">${esc(r.src.trim().replace(/^https?:\/\/(www\.)?/i,''))}</a>`:esc(r.src)}</p>`:''}`;
 }
@@ -1041,9 +1075,9 @@ function week1(){
 }
 // Diary entry delete with a few seconds to undo it.
 let undoE=null,undoT=0;
-function showUndo(label,fn){
+function showUndo(label,fn,full){
   undoE=fn;let t=$('#undo');if(!t){t=document.createElement('div');t.id='undo';document.body.appendChild(t)}
-  t.innerHTML=`<span>Removed ${esc(label||'item')}</span><button data-a="undo">Undo</button>`;t.style.display='flex';document.documentElement.classList.add('un');
+  t.innerHTML=`<span>${esc(full||'Removed '+(label||'item'))}</span><button data-a="undo">Undo</button>`;t.style.display='flex';document.documentElement.classList.add('un');
   clearTimeout(undoT);undoT=setTimeout(hideUndo,6000);
 }
 function delEntry(id){
@@ -1140,8 +1174,9 @@ function shopV0(){
 function pantryV(){
   const ps=Object.entries(P).sort((a,b)=>a[1].n.localeCompare(b[1].n));
   if(!ps.length)return '<div class="card"><p class="m">Pantry is empty. Tick items on your shopping list and they appear here.</p></div>';
-  const row=([id,i])=>`<div class="row pr" data-id="${id}"><span>${esc(fmt(i))}</span><button class="b" data-a="pdel" data-id="${id}">Used up</button></div>`;
-  return ORD.filter(c=>ps.some(([id,i])=>cat(i.n)===c)).map(c=>`<h3 style="margin:14px 0 6px;font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)">${esc(c)}</h3><div class="card">${ps.filter(([id,i])=>cat(i.n)===c).map(row).join('')}</div>`).join('');
+  const tip='<p class="m" style="font-size:12px;margin:4px 2px 0">Tap Out when something runs out: it’s added to your shopping list. Cooking a recipe takes its ingredients off.</p>';
+  const row=([id,i])=>`<div class="row pr" data-id="${id}"><span>${esc(fmt(i))}</span><button class="b" data-a="pout" data-id="${id}">Out</button></div>`;
+  return ORD.filter(c=>ps.some(([id,i])=>cat(i.n)===c)).map(c=>`<h3 style="margin:14px 0 6px;font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)">${esc(c)}</h3><div class="card">${ps.filter(([id,i])=>cat(i.n)===c).map(row).join('')}</div>`).join('')+tip;
 }
 function pantryV0(){
   const ps=Object.entries(P).sort((a,b)=>a[1].n.localeCompare(b[1].n));
@@ -1388,7 +1423,7 @@ document.addEventListener('click',async e=>{
     if(e){
       db.collection('data/users/'+uid).add(Object.assign({k:'e',date:ddate,meal:afo.meal,t:Date.now()},e)).catch(()=>{err='Couldn\u2019t save that. Please try again.';R(true)});
       const lab=((M6.find(m=>m[0]===afo.meal)||[])[1]||'').toLowerCase();
-      dview=afo.from||null;afo=null;dmsg='Added to '+lab;
+      dview=afo.from||null;afo=null;dmsg='Added to '+lab;if(e.rid)cookAsk(e.rid);
       setTimeout(()=>{dmsg='';R()},2500);
     }
   }
@@ -1537,6 +1572,10 @@ document.addEventListener('click',async e=>{
   }
   else if(a==='padd'){const i=$('#pa'),v=i.value;if(v.trim()){pantryAdd(v);i.value='';i.focus()}}
   else if(a==='pdel')db.doc('pantry/'+id).delete();
+  else if(a==='pout'){const it=P[id];if(!it)return;const snap=Object.assign({},it),l=pList();const x=await pantryOut(id,snap);
+    showUndo('',()=>{db.doc('pantry/'+id).set(snap);if(x)db.doc('extras/'+x).delete()},'Out of '+snap.n+(x?' · added to '+l.name:' · already on '+l.name));return}
+  else if(a==='cook'){cookIt(id,mult,false);return}
+  else if(a==='ckyes'){$('#md').style.display='none';cookIt(id,1,false);return}
   else if(a==='xadd'){const i=$('#xa'),v=i.value.trim();if(v){xAdd(v);i.value='';i.focus()}else sdOpen=!sdOpen}
   else if(a==='xdel')rmU(id);
   else if(a==='clrp')shop().filter(i=>C[i.id]).forEach(i=>rm(i.id));
