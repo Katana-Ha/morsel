@@ -529,8 +529,8 @@ function flFill(c,i,g,u){
     const nm=$('#afn');let t=(nm&&nm.value||'').trim();
     if(afo&&afo.lk&&afo.lk.nm&&t.indexOf(afo.lk.nm+', ')===0)t=afo.lk.nm;
     if(!t)t=r[0].split(',')[0];
-    const base=/\d/.test(t)?null:t;if(base)t=t+', '+per;set('afn',t);
-    if(afo){Object.assign(afo,{name:t,kcal:kc,c:v(r[2]),f:v(r[3]),p:v(r[4]),lk:{i:+i,g,nm:base}})}
+    const base=/\d/.test(t)?null:t;set('afn',t);
+    if(afo){Object.assign(afo,{name:t,kcal:kc,c:v(r[2]),f:v(r[3]),p:v(r[4]),lk:{i:+i,g,nm:base,q:per}})}
   }
   FL.st='done';FL.txt=`Filled in from USDA “${esc(r[0])}” for ${esc(per)}. Check and change anything before ${c==='q'?'adding':'saving'}.`;if(c==='q'&&afo)R(true);else flShow(c);
 }
@@ -1211,7 +1211,7 @@ document.addEventListener('click',async e=>{
   else if(a==='afmode'){snapAf();afo.mode=id;if(FL.c==='q')FL.st=null}
   else if(a==='afpick'){snapAf();afo.rid=id;afo.port='1';afo.ru='srv';toTop()}
   else if(a==='afru'){snapAf();const r=RC[afo.rid],g=r&&r.nut&&+r.nut.g;if(g&&id!==(afo.ru||'srv')){const v=qty(String(afo.port))||0;afo.port=String(id==='g'?Math.round(v*g):Math.round(v/g*100)/100);afo.ru=id}}
-  else if(a==='afrec'){snapAf();const e=DI[id];if(e){afo.name=e.name;afo.kcal=rn(e.kcal);afo.ku='kcal';afo.c=rn(e.c);afo.f=rn(e.f);afo.p=rn(e.p);toTop()}}
+  else if(a==='afrec'){snapAf();const e=DI[id];if(e){afo.name=e.name;afo.kcal=rn(e.kcal);afo.ku='kcal';afo.lk=null;afo.c=rn(e.c);afo.f=rn(e.f);afo.p=rn(e.p);toTop()}}
   else if(a==='afadd'){
     snapAf();let e=null;afo.err='';
     if(afo.mode==='recipe'){
@@ -1224,7 +1224,7 @@ document.addEventListener('click',async e=>{
       }
     }else{
       if(!afo.name.trim())afo.err='Add a name first.';
-      else e={name:afo.name.trim(),qty:'',kcal:Math.round((+afo.kcal||0)/(afo.ku==='kJ'?4.184:1)*10)/10,c:+afo.c||0,f:+afo.f||0,p:+afo.p||0};
+      else e={name:afo.name.trim(),qty:afo.lk&&afo.lk.q?afo.lk.q:'',kcal:Math.round((+afo.kcal||0)/(afo.ku==='kJ'?4.184:1)*10)/10,c:+afo.c||0,f:+afo.f||0,p:+afo.p||0};
     }
     if(e){
       db.collection('data/users/'+uid).add(Object.assign({k:'e',date:ddate,meal:afo.meal,t:Date.now()},e)).catch(()=>{err='Couldn\u2019t save that. Please try again.';R(true)});
@@ -1584,7 +1584,7 @@ document.addEventListener('input',e=>{
   afo.lk.g=g;afo.kcal=Math.round(r[1]*f);afo.c=v(r[2]);afo.f=v(r[3]);afo.p=v(r[4]);
   afo.ku='kcal';{const u=$('#afku');if(u)u.value='kcal';const hh=$('#afkh');if(hh)hh.textContent=''}
   set('afk',afo.kcal);set('afc',afo.c);set('aff',afo.f);set('afp',afo.p);
-  if(afo.lk.nm){afo.name=afo.lk.nm+', '+g+' g';set('afn',afo.name)}
+  afo.lk.q=g+' g';
 });
 document.addEventListener('input',e=>{if(e.target.id==='pst')e.target.value='';if(e.target.tagName==='TEXTAREA')grow(e.target);if(e.target.id==='q'){q=e.target.value;panel();const l=$('#list');if(l)l.innerHTML=q.trim()?'':list()}else if(e.target.id==='rqi'){rq=e.target.value;$('#rl').innerHTML=rlist()}else if(e.target.id==='lkq'){$('#lkl').innerHTML=lkList(e.target.value)}else if(e.target.id==='fsq'){fsrch=e.target.value;$('#fsl').innerHTML=fsList()}else if(e.target.id==='eam'&&entO&&entO.num){const nv=qty(e.target.value),pv=$('#eprev');if(pv&&isFinite(nv)){const f=nv/entO.num;pv.textContent=Math.round(entO.k*f)+' kcal · Carbs '+Math.round(entO.c*f)+' g · Fat '+Math.round(entO.f*f)+' g · Protein '+Math.round(entO.p*f)+' g'}}else if(e.target.id==='afq'&&afo){afo.q=e.target.value;$('#afl').innerHTML=(afo.mode==='foods'?foodsList():afList())}});
 
