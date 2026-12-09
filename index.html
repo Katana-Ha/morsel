@@ -261,7 +261,7 @@ function R(force){
   else if(tab==='pantry')h=pantryV();
   else h=imp();
   if(err)h='<p class="m">'+esc(err)+'</p>'+h;
-  $('#v').innerHTML=h;panel();fit();
+  $('#v').innerHTML=h;panel();fit();afnQ();
   document.querySelectorAll('#v textarea').forEach(grow);
   {const vk=[tab,edit,vw,pick,rch,sl,impm,dview,afo?1:0,moreSec].join('|');if(vk!==lastVK){lastVK=vk;const sc=$('#sc');if(sc)sc.scrollTop=0}}
   watchSync();
@@ -500,7 +500,7 @@ function flBox(c){
   if(FL.st==='hits')return flHits.length?`<div class="m" style="font-size:12px;margin:6px 0 2px">Tap a match (values per 100 g, from USDA):</div><div style="max-height:240px;overflow:auto;border:1px solid var(--bd);border-radius:10px">${flHits.map(i=>{const r=FDB[i];return `<div data-a="flpick" data-c="${c}" data-id="${i}" style="padding:8px 10px;border-bottom:1px solid var(--bd);cursor:pointer"><div style="font-size:14px">${esc(r[0])}</div><div class="m" style="font-size:12px;margin:0">${flMac(r)}</div></div>`}).join('')}</div>`:`<p class="m">No matches for “${esc(FL.q)}”. Try a simpler word, like “carrot” rather than “baby carrots”.</p>`;
   const i=FL.i,r=FDB[i],ps=(r[5]||'').split(';').filter(Boolean).map(x=>x.split('|'));
   const btn=(g,u,l)=>`<button class="b" style="margin:0" data-a="flfill" data-c="${c}" data-id="${i}" data-g="${esc(g)}" data-u="${esc(u)}">${esc(l)}</button>`;
-  return `<div class="card" style="margin:8px 0;padding:10px"><b style="font-size:14px">${esc(r[0])}</b><div class="m" style="font-size:12px">${flMac(r)} per 100 g</div><div class="m" style="font-size:12px;margin-top:6px">${c==='q'?'How much did you have?':'Fill in the nutrition for:'}</div><div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:4px">${btn(100,'g','100 g')}${ps.map(([d,g])=>btn(g,flUnit(d,r[0]),d+' ('+g+' g)')).join('')}</div><div style="display:flex;gap:6px;align-items:center;margin-top:8px"><input id="flg${c}" type="number" inputmode="decimal" placeholder="Or grams, e.g. 150" style="flex:1;min-width:0;margin:0"><button class="b" style="margin:0" data-a="flgram" data-c="${c}" data-id="${i}">Use</button></div><button class="b" style="margin:8px 0 0" data-a="flook" data-c="${c}">← Other matches</button></div>`;
+  return `<div class="card" style="margin:8px 0;padding:10px"><b style="font-size:14px">${esc(r[0])}</b><div class="m" style="font-size:12px">${flMac(r)} per 100 g</div><div class="m" style="font-size:12px;margin-top:6px">${c==='q'?'How much did you have?':'Fill in the nutrition for:'}</div><div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:4px">${btn(100,'g','100 g')}${ps.map(([d,g])=>btn(g,flUnit(d,r[0]),d+' ('+g+' g)')).join('')}</div><div style="display:flex;gap:6px;align-items:center;margin-top:8px"><input id="flg${c}" type="number" inputmode="decimal" placeholder="Or grams, e.g. 150" style="flex:1;min-width:0;margin:0"><button class="b" style="margin:0" data-a="flgram" data-c="${c}" data-id="${i}">Use (g)</button></div><button class="b" style="margin:8px 0 0" data-a="flook" data-c="${c}">← Other matches</button></div>`;
 }
 function flShow(c){const b=$('#'+FLID[c].box);if(b)b.innerHTML=flBox(c)}
 async function flLook(c){
@@ -757,7 +757,7 @@ function addVn(){
   let h=`<button class="b" data-a="afback">← Back</button><h2 style="margin:12px 0 6px">Add food</h2><div class="m">Meal</div><select id="afm">${M6.map(([k,l])=>`<option value="${k}"${k===a.meal?' selected':''}>${l}</option>`).join('')}</select><div style="display:flex;gap:6px;margin:4px 0 10px">${md.map(([k,l])=>`<button class="b${a.mode===k?' p':''}" data-a="afmode" data-id="${k}" style="margin:0;flex:1;padding:8px 2px;font-size:13px">${l}</button>`).join('')}</div>`;
   if(a.mode==='quick'){
     const rec=recentFoods();
-    h+=`<div style="display:flex;gap:8px;align-items:center"><input id="afn" placeholder="What did you eat? e.g. 2 slices toast with butter" value="${esc(a.name)}" style="flex:1;min-width:0"><button class="b" style="margin:0;flex:none" data-a="flook" data-c="q">Look up</button></div><div id="aflr">${flBox('q')}</div><div style="margin-top:10px"><div class="m" style="font-size:12px">Calories</div><div style="display:flex;gap:8px;align-items:center"><input id="afk" type="number" value="${esc(a.kcal)}" style="flex:1;min-width:0;margin:0"><select id="afku" style="width:84px;flex:none;margin:0"><option${a.ku!=='kJ'?' selected':''}>kcal</option><option${a.ku==='kJ'?' selected':''}>kJ</option></select></div><div class="m" id="afkh" style="font-size:12px;min-height:16px;margin-top:2px">${a.ku==='kJ'&&+a.kcal?'= '+rn(+a.kcal/4.184)+' kcal':''}</div></div><div style="display:flex;gap:8px;margin-top:4px">${[['afc','Carbs g',a.c],['aff','Fat g',a.f],['afp','Protein g',a.p]].map(([id,l,v])=>`<div style="flex:1;min-width:0"><div class="m" style="font-size:12px">${l}</div><input id="${id}" type="number" value="${esc(v)}"></div>`).join('')}</div>`+errp+`<button class="b p" data-a="afadd" style="margin:10px 0">Add to ${esc(ml)}</button>`;
+    h+=`<div style="display:flex;gap:8px;align-items:center"><div style="position:relative;flex:1;min-width:0"><input id="afn" placeholder="What did you eat? e.g. 2 slices toast with butter" value="${esc(a.name)}" ><span id="afnq" style="position:absolute;left:11px;top:4px;bottom:8px;display:none;align-items:center;pointer-events:none;color:var(--mut);white-space:pre">· ${esc(a.lk&&a.lk.q||'')}</span></div><button class="b" style="margin:0;flex:none" data-a="flook" data-c="q">Look up</button></div><div id="aflr">${flBox('q')}</div><div style="margin-top:10px"><div class="m" style="font-size:12px">Calories</div><div style="display:flex;gap:8px;align-items:center"><input id="afk" type="number" value="${esc(a.kcal)}" style="flex:1;min-width:0;margin:0"><select id="afku" style="width:84px;flex:none;margin:0"><option${a.ku!=='kJ'?' selected':''}>kcal</option><option${a.ku==='kJ'?' selected':''}>kJ</option></select></div><div class="m" id="afkh" style="font-size:12px;min-height:16px;margin-top:2px">${a.ku==='kJ'&&+a.kcal?'= '+rn(+a.kcal/4.184)+' kcal':''}</div></div><div style="display:flex;gap:8px;margin-top:4px">${[['afc','Carbs g',a.c],['aff','Fat g',a.f],['afp','Protein g',a.p]].map(([id,l,v])=>`<div style="flex:1;min-width:0"><div class="m" style="font-size:12px">${l}</div><input id="${id}" type="number" value="${esc(v)}"></div>`).join('')}</div>`+errp+`<button class="b p" data-a="afadd" style="margin:10px 0">Add to ${esc(ml)}</button>`;
     if(a.lk)h=h.replace('<button class="b p" data-a="afadd"',`<div style="display:flex;align-items:center;gap:8px;margin-top:10px"><span class="m" style="white-space:nowrap">Amount</span><input id="afg" type="number" inputmode="decimal" min="0" value="${esc(a.lk.g)}" style="flex:1;min-width:0;margin:0"><span class="m">g</span></div><div class="m" style="font-size:12px">Change the amount and the numbers above update.</div><button class="b p" data-a="afadd"`);
     if(rec.length)h+='<div class="m" style="margin:14px 0 4px">Recent</div>'+rec.map(e=>`<div class="card rc" data-a="afrec" data-id="${e.id}"><b>${esc(e.name)}</b><div class="m" style="font-size:12px">${rn(e.kcal)} kcal</div></div>`).join('');
   }else if(a.mode==='recipe'){
@@ -1224,7 +1224,7 @@ document.addEventListener('click',async e=>{
       }
     }else{
       if(!afo.name.trim())afo.err='Add a name first.';
-      else e={name:afo.name.trim(),qty:afo.lk&&afo.lk.q?afo.lk.q:'',kcal:Math.round((+afo.kcal||0)/(afo.ku==='kJ'?4.184:1)*10)/10,c:+afo.c||0,f:+afo.f||0,p:+afo.p||0};
+      else e={name:afo.name.trim(),qty:afo.lk&&afo.lk.q&&afo.lk.g?afo.lk.q:'',kcal:Math.round((+afo.kcal||0)/(afo.ku==='kJ'?4.184:1)*10)/10,c:+afo.c||0,f:+afo.f||0,p:+afo.p||0};
     }
     if(e){
       db.collection('data/users/'+uid).add(Object.assign({k:'e',date:ddate,meal:afo.meal,t:Date.now()},e)).catch(()=>{err='Couldn\u2019t save that. Please try again.';R(true)});
@@ -1566,6 +1566,18 @@ document.addEventListener('touchmove',e=>{if(!lp)return;const t=e.touches[0];if(
 ['touchend','touchcancel'].forEach(n=>document.addEventListener(n,()=>{if(lp){clearTimeout(lp.t);lp=null}if(lpF){swT=Date.now();lpF=false}}));
 document.addEventListener('contextmenu',e=>{const el=e.target.closest('.row[data-sw="shop"],.row.pr');if(el){e.preventDefault();lpAct(el)}});
 document.addEventListener('keydown',e=>{if(e.key==='Enter'&&(e.target.id==='fnm'||e.target.id==='afn')){e.preventDefault();flLook(e.target.id==='afn'?'q':'f');return}if(e.key==='Enter'&&/^flg[fq]$/.test(e.target.id)){e.preventDefault();const b=e.target.parentNode.querySelector('[data-a="flgram"]');if(b)b.click();return}if(e.key==='Enter'&&e.target.id==='hu'){e.preventDefault();const b=document.querySelector('[data-a="hurl"]');if(b)b.click();return}if(e.key==='Enter'&&(e.target.id==='xa'||e.target.id==='pa')){e.preventDefault();const b=document.querySelector('.addbar button');if(b)b.click()}});
+// Quick add: show the looked-up amount just after the name, as the meal view does ("banana · 150 g")
+let afnC=null;
+function afnQ(){
+  const ni=$('#afn'),sp=$('#afnq');if(!ni||!sp)return;
+  const q=afo&&afo.lk&&afo.lk.g&&afo.lk.q;if(!q){sp.style.display='none';ni.style.paddingRight='';return}
+  sp.textContent=' · '+q;const cs=getComputedStyle(ni);sp.style.font=cs.font;
+  afnC=afnC||document.createElement('canvas');const cx=afnC.getContext('2d');cx.font=cs.font;
+  const pl=parseFloat(cs.paddingLeft)||0,bl=parseFloat(cs.borderLeftWidth)||0,tw=cx.measureText(ni.value).width,sw=cx.measureText(sp.textContent).width;
+  const left=Math.min(bl+pl+tw,ni.clientWidth-sw-4);
+  sp.style.left=left+'px';sp.style.display='flex';ni.style.paddingRight=(sw+14)+'px';
+}
+document.addEventListener('input',e=>{if(e.target.id==='afn')afnQ()});
 // Quick add: show the kcal equivalent while calories are typed in kJ
 function afkHint(){const k=$('#afk'),u=$('#afku'),h=$('#afkh');if(!k||!u||!h)return;h.textContent=u.value==='kJ'&&+k.value?'= '+rn(+k.value/4.184)+' kcal':''}
 document.addEventListener('input',e=>{if(e.target.id==='afk')afkHint()});
@@ -1584,7 +1596,7 @@ document.addEventListener('input',e=>{
   afo.lk.g=g;afo.kcal=Math.round(r[1]*f);afo.c=v(r[2]);afo.f=v(r[3]);afo.p=v(r[4]);
   afo.ku='kcal';{const u=$('#afku');if(u)u.value='kcal';const hh=$('#afkh');if(hh)hh.textContent=''}
   set('afk',afo.kcal);set('afc',afo.c);set('aff',afo.f);set('afp',afo.p);
-  afo.lk.q=g+' g';
+  afo.lk.q=g+' g';afnQ();
 });
 document.addEventListener('input',e=>{if(e.target.id==='pst')e.target.value='';if(e.target.tagName==='TEXTAREA')grow(e.target);if(e.target.id==='q'){q=e.target.value;panel();const l=$('#list');if(l)l.innerHTML=q.trim()?'':list()}else if(e.target.id==='rqi'){rq=e.target.value;$('#rl').innerHTML=rlist()}else if(e.target.id==='lkq'){$('#lkl').innerHTML=lkList(e.target.value)}else if(e.target.id==='fsq'){fsrch=e.target.value;$('#fsl').innerHTML=fsList()}else if(e.target.id==='eam'&&entO&&entO.num){const nv=qty(e.target.value),pv=$('#eprev');if(pv&&isFinite(nv)){const f=nv/entO.num;pv.textContent=Math.round(entO.k*f)+' kcal · Carbs '+Math.round(entO.c*f)+' g · Fat '+Math.round(entO.f*f)+' g · Protein '+Math.round(entO.p*f)+' g'}}else if(e.target.id==='afq'&&afo){afo.q=e.target.value;$('#afl').innerHTML=(afo.mode==='foods'?foodsList():afList())}});
 
