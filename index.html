@@ -503,7 +503,7 @@ function flBox(c){
   if(FL.st==='msg')return `<p class="m">${FL.txt}</p>`;
   if(FL.st==='done')return `<p class="m" style="font-size:12px">${FL.txt}</p>`;
   if(FL.st==='choose'){const d=FL.d,sg=d.serv&&d.serv.g,it=d.serv&&d.serv.txt;
-    return `<div class="card" style="margin:8px 0;padding:10px"><b style="font-size:14px">Use the nutrition for</b><div style="display:flex;gap:8px;margin-top:8px"><button class="b p" style="margin:0;flex:1" data-a="fdch" data-c="${c}" data-id="s">One serving${it||sg?`<br><span style="font-size:12px;font-weight:400">${esc(it||'')}${it&&sg?' · ':''}${sg?sg+' g':''}</span>`:''}</button><button class="b" style="margin:0;flex:1" data-a="fdch" data-c="${c}" data-id="h">100 g</button></div></div>`}
+    return `<div class="card" style="margin:8px 0;padding:10px"><div style="display:flex;align-items:center;justify-content:space-between;height:20px"><b style="font-size:14px">Use the nutrition for</b><button class="pl sm" style="margin:-6px 0;${FL.pick?'':'opacity:.35'}" data-a="fdok" data-c="${c}" aria-label="Use this">${CHKI}</button></div><div style="display:flex;gap:8px;margin-top:8px"><button class="b${FL.pick==='s'?' p':''}" style="margin:0;flex:1" data-a="fdch" data-c="${c}" data-id="s">One serving${it||sg?`<br><span style="font-size:12px;font-weight:400">${esc(it||'')}${it&&sg?' · ':''}${sg?sg+' g':''}</span>`:''}</button><button class="b${FL.pick==='h'?' p':''}" style="margin:0;flex:1" data-a="fdch" data-c="${c}" data-id="h">100 g</button></div></div>`}
   if(FL.st==='paste')return `<div class="card" style="margin:8px 0;padding:10px"><b style="font-size:14px">Paste the nutrition label</b><p class="m" style="font-size:12px">Take a photo of the nutrition panel, then copy its text with Live Text and paste it here.</p>${ltPhoto(c)}<textarea id="lbt${c}" placeholder="e.g. Energy 1520kJ 380kJ…" style="min-height:110px"></textarea>${FL.txt?`<p class="m" style="font-size:12px;color:#b91c1c">${FL.txt}</p>`:''}<div style="display:flex;gap:8px"><button class="b p" style="margin:0" data-a="lbread" data-c="${c}">Read label</button><button class="b" style="margin:0" data-a="lbx" data-c="${c}">Cancel</button></div></div>`;
   if(FL.st==='hits')return flHits.length?`<div class="m" style="font-size:12px;margin:6px 0 2px">Tap a match (values per 100 g, from USDA):</div><div style="max-height:240px;overflow:auto;border:1px solid var(--bd);border-radius:10px">${flHits.map(i=>{const r=FDB[i];return `<div data-a="flpick" data-c="${c}" data-id="${i}" style="padding:8px 10px;border-bottom:1px solid var(--bd);cursor:pointer"><div style="font-size:14px">${esc(r[0])}</div><div class="m" style="font-size:12px;margin:0">${flMac(r)}</div></div>`}).join('')}</div>`:`<p class="m">No matches for “${esc(FL.q)}”. Try a simpler word, like “carrot” rather than “baby carrots”.</p>`;
   const i=FL.i,r=FDB[i],ps=(r[5]||'').split(';').filter(Boolean).map(x=>x.split('|'));
@@ -624,6 +624,8 @@ function fdFill(c,d,src,ch){
   FL={c,st:'done',txt:'Filled in from '+esc(src)+(ch==='h'?' for 100 g':' for one serving'+(it?' ('+esc(it)+(sg?', '+sg+' g':'')+')':(sg?' ('+sg+' g)':'')))+'. Change the amount below and the numbers update. Check anything before adding.'};
   R(true);
 }
+// back to the top of Add food (or of the New food popup) so the filled-in result is in view
+function fdTop(c){if(c==='q')toTop();else setTimeout(()=>{const k=$('#md>.card');if(k)k.scrollTop=0},30)}
 function flShow(c){const b=$('#'+FLID[c].box);if(b)b.innerHTML=flBox(c)}
 async function flLook(c){
   c=c||'f';const q=(($('#'+FLID[c].nm)||{}).value||'').trim();FL.c=c;
@@ -1281,12 +1283,13 @@ document.addEventListener('click',async e=>{
   else if(a==='bcx'){bcClose();return}
   else if(a==='bcnum'){const v=(($('#scnum')||{}).value||'').replace(/\D/g,'');if(v.length>=6){const c=BCS&&BCS.c;bcClose();bcFind(c,v)}else{const m=$('#scm');if(m)m.textContent='Type all the numbers under the barcode.'}return}
   else if(a==='lbpaste'){if(b.dataset.c==='q')snapAf();FL={c:b.dataset.c,st:'paste',txt:''};flShow(b.dataset.c);setTimeout(()=>{const t=$('#lbt'+b.dataset.c);if(t)t.focus()},50);return}
-  else if(a==='fdch'){if(FL.st==='choose'&&FL.d){if(b.dataset.c==='q')snapAf();fdFill(b.dataset.c,FL.d,FL.src,id)}return}
+  else if(a==='fdch'){if(FL.st==='choose'){FL.pick=id;flShow(b.dataset.c)}return}
+  else if(a==='fdok'){if(FL.st==='choose'&&FL.d&&FL.pick){const c=b.dataset.c;if(c==='q')snapAf();fdFill(c,FL.d,FL.src,FL.pick);fdTop(c)}return}
   else if(a==='ltx'){if(LTP[id])URL.revokeObjectURL(LTP[id]);delete LTP[id];ltShow(id);return}
   else if(a==='lbx'){FL={c:null,st:null};flShow(b.dataset.c);return}
   else if(a==='lbread'){const c=b.dataset.c,t=(($('#lbt'+c)||{}).value||'');const d=lbParse(t);
     if(!d){FL.txt='I couldn’t find the energy (kJ or Cal) in that text. Check it’s the nutrition panel, or type the numbers in yourself.';flShow(c);return}
-    if(c==='q')snapAf();fdFill(c,d,'the label');return}
+    if(c==='q')snapAf();fdFill(c,d,'the label');fdTop(c);return}
   else if(a==='flpick'){flPick(b.dataset.c,id);return}
   else if(a==='flfill'){flFill(b.dataset.c,id,b.dataset.g,b.dataset.u);return}
   else if(a==='flgram'){const g=qty(($('#flg'+b.dataset.c)||{}).value||'');if(g>0)flFill(b.dataset.c,id,g,'g');return}
