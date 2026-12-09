@@ -365,6 +365,46 @@ async function ordApply(){
 document.addEventListener('input',e=>{const d=e.target.dataset||{};if(!pord||!pord.rows)return;if(d.oa!=null)pord.rows[d.oa].a=e.target.value;if(d.on!=null)pord.rows[d.on].n=e.target.value});
 document.addEventListener('change',e=>{const d=e.target.dataset||{};if(pord&&pord.rows&&d.oi!=null){pord.rows[d.oi].on=e.target.checked;const b=document.querySelector('[data-a="pordok"]');if(b)b.textContent='Add '+pord.rows.filter(r=>r.on).length+' to pantry'}});
 
+// ---- Pantry use: logging a food takes something off the pantry (settings/puse {rules:[{f,n,q,am,home}], home:{lat,lng}}) ----
+// e.g. logging "coffee" in the morning at home takes 1 coffee pod
+const puse=()=>S2.puse||{};
+const puRules=()=>puse().rules||[];
+function puSave(o){return db.doc('settings/puse').set(Object.assign({},puse(),o))}
+const fmtH=h=>h===12?'12 pm':h>12?(h-12)+' pm':h+' am';
+const qn=(q,n)=>q+' '+(+q===1?String(n).replace(/([^s])s$/,'$1'):n);
+function puDesc(r){return qn(r.q,r.n)+(r.am?' · mornings (before '+fmtH(r.am)+')':'')+(r.home?' · at home':'')}
+function puHere(){return new Promise(res=>{if(!navigator.geolocation)return res(null);
+  navigator.geolocation.getCurrentPosition(p=>res({lat:p.coords.latitude,lng:p.coords.longitude,acc:p.coords.accuracy}),()=>res(null),{timeout:10000,maximumAge:300000})})}
+function geoD(a,b){const r=Math.PI/180,dl=(b.lat-a.lat)*r,dn=(b.lng-a.lng)*r,x=Math.sin(dl/2)**2+Math.cos(a.lat*r)*Math.cos(b.lat*r)*Math.sin(dn/2)**2;return 2*6371e3*Math.asin(Math.sqrt(x))}
+async function puLog(es,meal,date){
+  if(date!==ymd(new Date()))return;const rs=puRules();if(!rs.length)return;const h=new Date().getHours();let here;
+  for(const e of es){const nm=String(e.name||'').toLowerCase();
+    for(const r of rs){if(!r.f||!nm.includes(String(r.f).toLowerCase()))continue;
+      if(r.am&&!(h<r.am||meal==='b'||meal==='ms'))continue;
+      if(r.home){const hm=puse().home;if(!hm)continue;if(here===undefined)here=await puHere();
+        if(!here||here.acc>1000){puAsk(r);continue}
+        if(geoD(here,hm)>Math.max(250,here.acc||0))continue}
+      await puTake(r)}}}
+async function puTake(r){
+  const id=pMatch(r.n),p=id&&P[id];
+  if(!p||!p.has){showUndo('',null,'Logged. '+r.n.charAt(0).toUpperCase()+r.n.slice(1)+' aren’t in the pantry with an amount, so nothing was taken off.');return}
+  const prev=Object.assign({},p),amt=pConv(+r.q||1,'',p.u)||(+r.q||1),nq=Math.round((p.q-amt)*1000)/1000;let x=null;
+  if(nq<=0.001)x=await pantryOut(id,prev);else await db.doc('pantry/'+id).set(Object.assign({},p,{q:nq}));
+  showUndo('',()=>{db.doc('pantry/'+id).set(prev);if(x)db.doc('extras/'+x).delete()},'Took '+qn(+r.q||1,p.n)+' from the pantry · '+(nq>0.001?nq+' left':'that was the last, added to '+pList().name));
+}
+function puAsk(r){const i=puRules().indexOf(r);
+  $('#md').innerHTML=`<div class="card" style="max-width:340px;width:100%"><b>Are you at home?</b><p class="m">Couldn’t check your location. Take ${esc(qn(r.q,r.n))} from the pantry?</p><button class="b p" data-a="puyes" data-id="${i}">Yes, I’m home</button><button class="b" data-a="tx">No</button></div>`;
+  $('#md').style.display='flex'}
+function puCard(){const rs=puRules(),hm=puse().home;
+  return `<div class="card"><b>Pantry use</b><p class="m">Things that come off the pantry when you log a food, like a coffee pod when you log a coffee at home in the morning. Only today’s logs count.</p>${rs.map((r,i)=>`<div class="row"><span>${esc(r.f)} <span class="m">→ ${esc(puDesc(r))}</span></span><button class="b" data-a="pudel" data-id="${i}">Remove</button></div>`).join('')||'<p class="m" style="margin:8px 0">None yet.</p>'}<button class="b p" style="margin-top:8px" data-a="punew">+ New</button><div class="row" style="margin-top:10px"><span>Home <span class="m">· ${hm?'set':'not set yet'}</span></span><button class="b" data-a="puhome">${hm?'Set to here again':'Set to where I am now'}</button></div><span></span></div>`}
+function puForm(){
+  const ns=[...new Set(Object.values(P).map(x=>x.n))].sort();
+  $('#md').innerHTML=`<div class="card" style="max-width:360px;width:100%"><b>New pantry use</b><p class="m" style="margin:8px 0 2px">When I log a food with this in its name</p><input id="puf" placeholder="e.g. coffee"><p class="m" style="margin:8px 0 2px">take this off the pantry</p><div style="display:flex;gap:8px"><input id="puq" value="1" inputmode="decimal" style="width:64px;flex:none"><input id="pun" placeholder="e.g. coffee pods" list="pul" style="flex:1;min-width:0"></div><datalist id="pul">${ns.map(n=>`<option value="${esc(n)}">`).join('')}</datalist><label class="m" style="display:flex;gap:8px;align-items:center;margin:10px 0 4px"><input type="checkbox" id="puam" checked style="width:auto;margin:0">Only in the morning</label><p class="m" style="margin:0 0 4px 28px;font-size:12px">Logged in Breakfast or Morning snacks, or before <input id="puh" value="11" inputmode="numeric" style="width:44px;padding:4px;margin:0;display:inline-block"> am</p><label class="m" style="display:flex;gap:8px;align-items:center;margin:8px 0 12px"><input type="checkbox" id="puhm" checked style="width:auto;margin:0">Only when I’m at home</label><button class="b p" data-a="pusv">Save</button><button class="b" data-a="tx">Cancel</button><p class="m" id="pume" style="margin:6px 0 0"></p></div>`;
+  $('#md').style.display='flex'}
+async function puSetHome(extra){const here=await puHere();
+  if(!here){if(extra)await puSave(extra);showUndo('',null,'Couldn’t get your location. Allow location for Morsel in Settings, then tap Set home again.');return false}
+  await puSave({...(extra||{}),home:{lat:Math.round(here.lat*1e5)/1e5,lng:Math.round(here.lng*1e5)/1e5}});showUndo('',null,'Home set to where you are now.');return true}
+
 async function pantryAdd(text){
   const p=parseIng(text);if(!p.n)return;const id=sid(key(p)),o=P[id];
   await db.doc('pantry/'+id).set({n:p.n,u:p.u,has:!!(p.q!=null||(o&&o.has)),q:((o&&o.q)||0)+(p.q||0)});
@@ -1167,7 +1207,7 @@ function week1(){
 let undoE=null,undoT=0;
 function showUndo(label,fn,full){
   undoE=fn;let t=$('#undo');if(!t){t=document.createElement('div');t.id='undo';document.body.appendChild(t)}
-  t.innerHTML=`<span>${esc(full||'Removed '+(label||'item'))}</span><button data-a="undo">Undo</button>`;t.style.display='flex';document.documentElement.classList.add('un');
+  t.innerHTML=`<span>${esc(full||'Removed '+(label||'item'))}</span>${fn?'<button data-a="undo">Undo</button>':''}`;t.style.display='flex';document.documentElement.classList.add('un');
   clearTimeout(undoT);undoT=setTimeout(hideUndo,6000);
 }
 function delEntry(id){
@@ -1322,7 +1362,7 @@ function moreV(){
   }
   const ts=parts.map(title);
   if(uid)ts.push('Saved foods');
-  const G=[['week','Diary',['Nutrition targets','Saved foods','Logging streak']],['shop','Shop',['Shopping lists','Pack sizes','Saved lists']],['recipes','Recipes',['Recipe categories','Older version']],['imp','General',['Opens on','Account','Apple Watch','Backup/Restore']]];
+  const G=[['week','Diary',['Nutrition targets','Saved foods','Logging streak','Pantry use']],['shop','Shop',['Shopping lists','Pack sizes','Saved lists']],['recipes','Recipes',['Recipe categories','Older version']],['imp','General',['Opens on','Account','Apple Watch','Backup/Restore']]];
   const used=new Set(G.flatMap(g=>g[2])),rest=ts.filter(t=>!used.has(t));
   if(rest.length)G[3][2]=G[3][2].concat(rest);
   return G.map(([ic,nm,its])=>{const r=its.filter(t=>ts.includes(t));return r.length?`<div class="mgh">${ICO[ic]}<span>${nm}</span></div><div class="card mgc">${r.map(t=>`<button class="mgr" data-a="msec" data-id="${esc(t)}"><b>${esc(LBL[t]||t)}</b><span style="color:var(--mut);font-size:20px">›</span></button>`).join('')}</div>`:''}).join('');
@@ -1336,7 +1376,7 @@ function imp0(){
   return `<div class="card"><b>Shopping lists</b><p class="m">Separate lists on the Shop tab, like weekly groceries and things for the house. Switch between them by tapping the list name at the top of Shop.</p>${shopLists().map(l=>`<div class="row"><span>${esc(l.name)} <span class="m">· ${(n=>n+' item'+(n===1?'':'s'))(shop(l.id).length)}${l.pantry?' · pantry':''}</span></span><button class="b" data-a="sled" data-id="${esc(l.id)}">Edit</button></div>`).join('')}<button class="b p" style="margin-top:10px" data-a="lnew">+ New list</button></div>
   <div class="card"><b>Recipe categories</b><p class="m">Group recipes, like whole recipes and components. Switch between them by tapping the name at the top of Recipes, and set a recipe’s category when you edit it.</p>${rcList().map(c=>`<div class="row"><span>${esc(c.name)} <span class="m">· ${(n=>n+' recipe'+(n===1?'':'s'))(rcs().filter(r=>rcOf(r)===c.id).length)}</span></span><button class="b" data-a="rced" data-id="${esc(c.id)}">Edit</button></div>`).join('')}<button class="b p" style="margin-top:10px" data-a="rcnew">+ New category</button></div>
   ${packCard()}<div class="card"><b>Saved lists</b><p class="m">Save groups of items, like staples you check before shopping, then add some or all of them to your shopping list from the Shop tab.</p>${Object.entries(LS).sort((a,b)=>(a[1].name||'').localeCompare(b[1].name||'')).map(([id,l])=>`<div class="row"><span>${esc(l.name)} <span class="m">· ${lsItems(l).length} items</span></span><button class="b" data-a="lsed" data-id="${id}">Edit</button></div>`).join('')}<button class="b p" style="margin-top:10px" data-a="lsnew">+ New saved list</button></div>
-  ${uid?`<div class="card"><b>Logging streak</b><p class="m">The number at the top of the Diary counts the days in a row you’ve logged food. A day with nothing logged starts it again. Today doesn’t break it until the day is over.</p><p class="m">If you logged food somewhere else before Morsel, enter your current streak here and Morsel will carry on from it.</p><div class="m" style="font-size:12px">Current streak (days)</div><input id="stkn" type="number" inputmode="numeric" min="0" value="${streak()}"><button class="b p" data-a="stksv">Save streak</button></div>`:''}
+  ${puCard()}${uid?`<div class="card"><b>Logging streak</b><p class="m">The number at the top of the Diary counts the days in a row you’ve logged food. A day with nothing logged starts it again. Today doesn’t break it until the day is over.</p><p class="m">If you logged food somewhere else before Morsel, enter your current streak here and Morsel will carry on from it.</p><div class="m" style="font-size:12px">Current streak (days)</div><input id="stkn" type="number" inputmode="numeric" min="0" value="${streak()}"><button class="b p" data-a="stksv">Save streak</button></div>`:''}
   ${uid?`<div class="card"><b>Apple Watch</b><p class="m">See today’s calories and tick off shopping items from your Apple Watch, using two shortcuts in Apple’s Shortcuts app. The instructions explain how to set them up.</p><p class="m">The shortcuts need your access code. It lets them read and change your Morsel data, so only paste it into Shortcuts on your own phone, and don’t share it.</p><button class="b p" data-a="wcode">Copy access code</button><a class="b" style="display:inline-block;text-decoration:none" href="https://github.com/Katana-Ha/morsel/blob/main/WATCH.md" target="_blank" rel="noopener">Setup instructions</a></div>`:''}
   <div class="card"><b>Paste a recipe</b><p class="m">Paste the ingredients and method together, from a book, website or note. I’ll split them into sections for you to check before saving.</p><p class="m">From a book or a handwritten card: take a photo, then copy its text with Live Text and paste it here. If the ingredients and method are on different pages, take one photo at a time and paste each into the box.</p>${ltPhoto('r')}<textarea id="pt" placeholder="Paste recipe text here"></textarea><button class="b p" data-a="ptx">Split into sections</button></div>
   <div class="card"><b>From a website</b><p class="m">Paste the recipe’s web address. Most recipe sites include recipe data that is read automatically, with the photo. You can check everything before saving.</p>
@@ -1483,7 +1523,7 @@ document.addEventListener('click',async e=>{
     if(es.length){
       const base=Date.now();es.forEach((e,i)=>db.collection('data/users/'+uid).add(Object.assign({k:'e',date:ddate,meal:afo.meal,t:base+i},e)).catch(()=>{err='Some items couldn\u2019t be saved.';R(true)}));
       const lab=((M6.find(m=>m[0]===afo.meal)||[])[1]||'').toLowerCase();
-      dview=afo.from||null;afo=null;dmsg='Added to '+lab;
+      puLog(es,afo.meal,ddate);dview=afo.from||null;afo=null;dmsg='Added to '+lab;
       setTimeout(()=>{dmsg='';R()},2500);
     }
   }
@@ -1514,7 +1554,7 @@ document.addEventListener('click',async e=>{
     if(e){
       db.collection('data/users/'+uid).add(Object.assign({k:'e',date:ddate,meal:afo.meal,t:Date.now()},e)).catch(()=>{err='Couldn\u2019t save that. Please try again.';R(true)});
       const lab=((M6.find(m=>m[0]===afo.meal)||[])[1]||'').toLowerCase();
-      dview=afo.from||null;afo=null;dmsg='Added to '+lab;if(e.rid)cookAsk(e.rid);
+      const ml=afo.meal;dview=afo.from||null;afo=null;dmsg='Added to '+lab;if(e.rid)cookAsk(e.rid);else puLog([e],ml,ddate);
       setTimeout(()=>{dmsg='';R()},2500);
     }
   }
@@ -1662,6 +1702,13 @@ document.addEventListener('click',async e=>{
     return;
   }
   else if(a==='padd'){const i=$('#pa'),v=i.value;if(v.trim()){pantryAdd(v);i.value='';i.focus()}else psd=!psd}
+  else if(a==='punew'){puForm();return}
+  else if(a==='pudel'){const rs=puRules().slice();rs.splice(+id,1);await puSave({rules:rs})}
+  else if(a==='puhome')await puSetHome();
+  else if(a==='puyes'){$('#md').style.display='none';const r=puRules()[+id];if(r)await puTake(r);return}
+  else if(a==='pusv'){const f=$('#puf').value.trim(),n=$('#pun').value.trim(),q=qty($('#puq').value)||0,am=$('#puam').checked?Math.min(23,Math.max(1,parseInt($('#puh').value)||11)):0,home=$('#puhm').checked;
+    if(!f||!n||!(q>0)){$('#pume').textContent='Fill in the food, the amount and the pantry item.';return}
+    $('#md').style.display='none';const rules=puRules().concat([{f,n,q,am,home}]);if(home&&!puse().home)await puSetHome({rules});else await puSave({rules})}
   else if(a==='pkch'){const i=$('#pkv');if(i)i.value=b.textContent;return}
   else if(a==='pkok'){await pkDone('ok');return}
   else if(a==='pkno'){await pkDone('no');return}
