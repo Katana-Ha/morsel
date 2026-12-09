@@ -59,6 +59,9 @@ html,body{height:100%;overflow:hidden;overscroll-behavior:none}
 .swe{position:relative;touch-action:pan-y}
 .swe::after{content:'Delete';display:none;position:absolute;top:0;bottom:0;right:-110px;width:110px;background:#b91c1c;color:#fff;align-items:center;justify-content:center;font-size:14px;border-radius:12px}
 .swe.on::after{display:flex}
+.fab{position:fixed;right:max(18px,calc(50vw - 302px));bottom:calc(env(safe-area-inset-bottom,0px) + 82px);z-index:14;width:56px;height:56px;box-shadow:0 4px 14px rgba(0,0,0,.25);transition:transform .2s}
+.fab svg{width:26px;height:26px}
+html.un .fab{transform:translateY(-58px)}
 #undo{position:fixed;left:12px;right:12px;bottom:calc(env(safe-area-inset-bottom,0px) + 78px);z-index:15;display:none;align-items:center;gap:10px;background:#1f2937;color:#fff;border-radius:12px;padding:10px 14px;font-size:15px;box-shadow:0 4px 14px rgba(0,0,0,.25);max-width:520px;margin:0 auto}
 #undo span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #undo button{background:none;border:0;color:#fbbf24;font:inherit;font-weight:700;padding:4px 6px;cursor:pointer}
@@ -819,7 +822,7 @@ function openFood(id,preName){
 function dayVn(){
   const k=dmeal,l=(M6.find(m=>m[0]===k)||M6[0])[1],es=dents(ddate,k);
   const row=e=>`<div class="row pr swe" data-sw="entry" data-id="${e.id}" style="align-items:flex-start"><div data-a="eopen" data-id="${e.id}" style="flex:1;min-width:0;cursor:pointer"><div>${esc(e.name)}${brandOf(e)?`<span class="br" style="font-size:11px;color:var(--ac);margin-left:6px;font-weight:500">${esc(brandOf(e))}</span>`:''}${e.qty?` <span class="m">· ${esc(e.qty)}</span>`:''}</div><div class="m" style="font-size:12px">Carbs ${rn(e.c)} g · Fat ${rn(e.f)} g · Protein ${rn(e.p)} g</div></div><span class="m" style="flex:none;white-space:nowrap">${rn(e.kcal)} kcal</span><button class="b" data-a="dedel" data-id="${e.id}" aria-label="Remove">✕</button></div>`;
-  return `<button class="b" data-a="dback">← Back</button><div style="display:flex;align-items:center;justify-content:space-between;margin:12px 0 2px"><h2 style="margin:0">${l}</h2><button class="pl sm" data-a="dadd" data-id="${k}" data-from="meal" aria-label="Add food">${PLUSS}</button></div><div class="m">${esc(dlabel(ddate))}</div><div class="m" style="font-size:12px;margin:2px 0 10px">${esc(msum(dsum(es)))}</div><div class="card">${es.length?es.map(row).join(''):'<p class="m" style="margin:0">Nothing added.</p>'}</div>${es.length?'<button class="b" data-a="msave">Save as meal</button>':''}`;
+  return `<button class="b" data-a="dback">← Back</button><div style="display:flex;align-items:center;justify-content:space-between;margin:12px 0 2px"><h2 style="margin:0">${l}</h2></div><div class="m">${esc(dlabel(ddate))}</div><div class="m" style="font-size:12px;margin:2px 0 10px">${esc(msum(dsum(es)))}</div><div class="card">${es.length?es.map(row).join(''):'<p class="m" style="margin:0">Nothing added.</p>'}</div>${es.length?'<button class="b" data-a="msave">Save as meal</button>':''}<button class="pl fab" data-a="dadd" data-id="${k}" data-from="meal" aria-label="Add food to ${esc(l)}">${PLUSI}</button>`;
 }
 function toTop(){setTimeout(()=>{const s=$('#sc');if(s)s.scrollTop=0},30)}
 let lastVK='';
@@ -1040,7 +1043,7 @@ function week1(){
 let undoE=null,undoT=0;
 function showUndo(label,fn){
   undoE=fn;let t=$('#undo');if(!t){t=document.createElement('div');t.id='undo';document.body.appendChild(t)}
-  t.innerHTML=`<span>Removed ${esc(label||'item')}</span><button data-a="undo">Undo</button>`;t.style.display='flex';
+  t.innerHTML=`<span>Removed ${esc(label||'item')}</span><button data-a="undo">Undo</button>`;t.style.display='flex';document.documentElement.classList.add('un');
   clearTimeout(undoT);undoT=setTimeout(hideUndo,6000);
 }
 function delEntry(id){
@@ -1049,7 +1052,7 @@ function delEntry(id){
   delete DI[id];db.doc('data/users/'+uid+'/'+id).delete();R(true);
   showUndo(e.name,()=>{if(u!==uid)return;DI[id]=d;db.doc('data/users/'+u+'/'+id).set(d)});
 }
-function hideUndo(){clearTimeout(undoT);undoE=null;const t=$('#undo');if(t)t.style.display='none'}
+function hideUndo(){clearTimeout(undoT);undoE=null;const t=$('#undo');if(t)t.style.display='none';document.documentElement.classList.remove('un')}
 function undoDel(){const f=undoE;hideUndo();if(f)f();R(true)}
 // Remove a shopping item and offer Undo.
 function rmU(id){const it=shop().find(x=>x.id===id);const f=rm(id);if(f)showUndo(it?fmt(it):'item',f)}
