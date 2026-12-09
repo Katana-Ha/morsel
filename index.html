@@ -365,26 +365,28 @@ async function ordApply(){
 document.addEventListener('input',e=>{const d=e.target.dataset||{};if(!pord||!pord.rows)return;if(d.oa!=null)pord.rows[d.oa].a=e.target.value;if(d.on!=null)pord.rows[d.on].n=e.target.value});
 document.addEventListener('change',e=>{const d=e.target.dataset||{};if(pord&&pord.rows&&d.oi!=null){pord.rows[d.oi].on=e.target.checked;const b=document.querySelector('[data-a="pordok"]');if(b)b.textContent='Add '+pord.rows.filter(r=>r.on).length+' to pantry'}});
 
-// ---- Pantry use: logging a food takes something off the pantry (settings/puse {rules:[{f,n,q,am,home}], home:{lat,lng}}) ----
+// ---- Pantry use: logging a food takes something off the pantry (settings/puse {rules:[{f,n,q,am,at}], home:{lat,lng}, work:{lat,lng}}) ----
 // e.g. logging "coffee" in the morning at home takes 1 coffee pod
 const puse=()=>S2.puse||{};
 const puRules=()=>puse().rules||[];
 function puSave(o){return db.doc('settings/puse').set(Object.assign({},puse(),o))}
+const atOf=r=>r.at||(r.home?'home':'');
 const fmtH=h=>h===12?'12 pm':h>12?(h-12)+' pm':h+' am';
 const qn=(q,n)=>q+' '+(+q===1?String(n).replace(/([^s])s$/,'$1'):n);
-function puDesc(r){return qn(r.q,r.n)+(r.am?' · mornings (before '+fmtH(r.am)+')':'')+(r.home?' · at home':'')}
+function puDesc(r){return qn(r.q,r.n)+(r.am?' · mornings (before '+fmtH(r.am)+')':'')+(atOf(r)?' · at '+atOf(r):'')}
 function puHere(){return new Promise(res=>{if(!navigator.geolocation)return res(null);
   navigator.geolocation.getCurrentPosition(p=>res({lat:p.coords.latitude,lng:p.coords.longitude,acc:p.coords.accuracy}),()=>res(null),{timeout:10000,maximumAge:300000})})}
 function geoD(a,b){const r=Math.PI/180,dl=(b.lat-a.lat)*r,dn=(b.lng-a.lng)*r,x=Math.sin(dl/2)**2+Math.cos(a.lat*r)*Math.cos(b.lat*r)*Math.sin(dn/2)**2;return 2*6371e3*Math.asin(Math.sqrt(x))}
 async function puLog(es,meal,date){
-  if(date!==ymd(new Date()))return;const rs=puRules();if(!rs.length)return;const h=new Date().getHours();let here;
+  if(date!==ymd(new Date()))return;const rs=puRules();if(!rs.length)return;const h=new Date().getHours();let here;const ask=[];
   for(const e of es){const nm=String(e.name||'').toLowerCase();
     for(const r of rs){if(!r.f||!nm.includes(String(r.f).toLowerCase()))continue;
       if(r.am&&!(h<r.am||meal==='b'||meal==='ms'))continue;
-      if(r.home){const hm=puse().home;if(!hm)continue;if(here===undefined)here=await puHere();
-        if(!here||here.acc>1000){puAsk(r);continue}
-        if(geoD(here,hm)>Math.max(250,here.acc||0))continue}
-      await puTake(r)}}}
+      const at=atOf(r);if(at){const pl=puse()[at];if(!pl)continue;if(here===undefined)here=await puHere();
+        if(!here||here.acc>1000){ask.push(r);continue}
+        if(geoD(here,pl)>Math.max(250,here.acc||0))continue}
+      await puTake(r)}}
+  if(ask.length)puAsk(ask)}
 async function puTake(r){
   const id=pMatch(r.n),p=id&&P[id];
   if(!p||!p.has){showUndo('',null,'Logged. '+r.n.charAt(0).toUpperCase()+r.n.slice(1)+' aren’t in the pantry with an amount, so nothing was taken off.');return}
@@ -392,18 +394,20 @@ async function puTake(r){
   if(nq<=0.001)x=await pantryOut(id,prev);else await db.doc('pantry/'+id).set(Object.assign({},p,{q:nq}));
   showUndo('',()=>{db.doc('pantry/'+id).set(prev);if(x)db.doc('extras/'+x).delete()},'Took '+qn(+r.q||1,p.n)+' from the pantry · '+(nq>0.001?nq+' left':'that was the last, added to '+pList().name));
 }
-function puAsk(r){const i=puRules().indexOf(r);
-  $('#md').innerHTML=`<div class="card" style="max-width:340px;width:100%"><b>Are you at home?</b><p class="m">Couldn’t check your location. Take ${esc(qn(r.q,r.n))} from the pantry?</p><button class="b p" data-a="puyes" data-id="${i}">Yes, I’m home</button><button class="b" data-a="tx">No</button></div>`;
+// location unknown: ask once where you are, then take what applies there
+let PUA=[];
+function puAsk(rs){PUA=rs;const ats=[...new Set(rs.map(atOf))];
+  $('#md').innerHTML=`<div class="card" style="max-width:340px;width:100%"><b>Where are you?</b><p class="m">Couldn’t check your location, so Morsel doesn’t know whether to take ${esc(rs.map(r=>qn(r.q,r.n)).join(' or '))} from the pantry.</p>${ats.map(a=>`<button class="b p" data-a="puyes" data-id="${a}">At ${a}</button>`).join('')}<button class="b" data-a="tx">Somewhere else</button></div>`;
   $('#md').style.display='flex'}
-function puCard(){const rs=puRules(),hm=puse().home;
-  return `<div class="card"><b>Pantry use</b><p class="m">Things that come off the pantry when you log a food, like a coffee pod when you log a coffee at home in the morning. Only today’s logs count.</p>${rs.map((r,i)=>`<div class="row"><span>${esc(r.f)} <span class="m">→ ${esc(puDesc(r))}</span></span><button class="b" data-a="pudel" data-id="${i}">Remove</button></div>`).join('')||'<p class="m" style="margin:8px 0">None yet.</p>'}<button class="b p" style="margin-top:8px" data-a="punew">+ New</button><div class="row" style="margin-top:10px"><span>Home <span class="m">· ${hm?'set':'not set yet'}</span></span><button class="b" data-a="puhome">${hm?'Set to here again':'Set to where I am now'}</button></div><span></span></div>`}
+function puCard(){const rs=puRules(),pl=k=>`<div class="row"><span>${k==='home'?'Home':'Work'} <span class="m">· ${puse()[k]?'set':'not set yet'}</span></span><button class="b" data-a="puhome" data-id="${k}">${puse()[k]?'Set to here again':'Set to where I am now'}</button></div>`;
+  return `<div class="card"><b>Pantry use</b><p class="m">Things that come off the pantry when you log a food, like a coffee pod when you log a coffee at home in the morning. Set home and work while you’re there. Only today’s logs count.</p>${rs.map((r,i)=>`<div class="row"><span>${esc(r.f)} <span class="m">→ ${esc(puDesc(r))}</span></span><button class="b" data-a="pudel" data-id="${i}">Remove</button></div>`).join('')||'<p class="m" style="margin:8px 0">None yet.</p>'}<button class="b p" style="margin-top:8px" data-a="punew">+ New</button><div style="margin-top:10px">${pl('home')}${pl('work')}</div><span></span></div>`}
 function puForm(){
   const ns=[...new Set(Object.values(P).map(x=>x.n))].sort();
-  $('#md').innerHTML=`<div class="card" style="max-width:360px;width:100%"><b>New pantry use</b><p class="m" style="margin:8px 0 2px">When I log a food with this in its name</p><input id="puf" placeholder="e.g. coffee"><p class="m" style="margin:8px 0 2px">take this off the pantry</p><div style="display:flex;gap:8px"><input id="puq" value="1" inputmode="decimal" style="width:64px;flex:none"><input id="pun" placeholder="e.g. coffee pods" list="pul" style="flex:1;min-width:0"></div><datalist id="pul">${ns.map(n=>`<option value="${esc(n)}">`).join('')}</datalist><label class="m" style="display:flex;gap:8px;align-items:center;margin:10px 0 4px"><input type="checkbox" id="puam" checked style="width:auto;margin:0">Only in the morning</label><p class="m" style="margin:0 0 4px 28px;font-size:12px">Logged in Breakfast or Morning snacks, or before <input id="puh" value="11" inputmode="numeric" style="width:44px;padding:4px;margin:0;display:inline-block"> am</p><label class="m" style="display:flex;gap:8px;align-items:center;margin:8px 0 12px"><input type="checkbox" id="puhm" checked style="width:auto;margin:0">Only when I’m at home</label><button class="b p" data-a="pusv">Save</button><button class="b" data-a="tx">Cancel</button><p class="m" id="pume" style="margin:6px 0 0"></p></div>`;
+  $('#md').innerHTML=`<div class="card" style="max-width:360px;width:100%"><b>New pantry use</b><p class="m" style="margin:8px 0 2px">When I log a food with this in its name</p><input id="puf" placeholder="e.g. coffee"><p class="m" style="margin:8px 0 2px">take this off the pantry</p><div style="display:flex;gap:8px"><input id="puq" value="1" inputmode="decimal" style="width:64px;flex:none"><input id="pun" placeholder="e.g. coffee pods" list="pul" style="flex:1;min-width:0"></div><datalist id="pul">${ns.map(n=>`<option value="${esc(n)}">`).join('')}</datalist><label class="m" style="display:flex;gap:8px;align-items:center;margin:10px 0 4px"><input type="checkbox" id="puam" checked style="width:auto;margin:0">Only in the morning</label><p class="m" style="margin:0 0 4px 28px;font-size:12px">Logged in Breakfast or Morning snacks, or before <input id="puh" value="11" inputmode="numeric" style="width:44px;padding:4px;margin:0;display:inline-block"> am</p><p class="m" style="margin:8px 0 2px">Where</p><select id="puat" style="margin:0 0 12px"><option value="home">Only when I’m at home</option><option value="work">Only when I’m at work</option><option value="">Anywhere</option></select><button class="b p" data-a="pusv">Save</button><button class="b" data-a="tx">Cancel</button><p class="m" id="pume" style="margin:6px 0 0"></p></div>`;
   $('#md').style.display='flex'}
-async function puSetHome(extra){const here=await puHere();
-  if(!here){if(extra)await puSave(extra);showUndo('',null,'Couldn’t get your location. Allow location for Morsel in Settings, then tap Set home again.');return false}
-  await puSave({...(extra||{}),home:{lat:Math.round(here.lat*1e5)/1e5,lng:Math.round(here.lng*1e5)/1e5}});showUndo('',null,'Home set to where you are now.');return true}
+async function puSetHome(extra,k){k=k||'home';const here=await puHere();
+  if(!here){if(extra)await puSave(extra);showUndo('',null,'Couldn’t get your location. Allow location for Morsel in Settings, then tap Set again.');return false}
+  await puSave({...(extra||{}),[k]:{lat:Math.round(here.lat*1e5)/1e5,lng:Math.round(here.lng*1e5)/1e5}});showUndo('',null,(k==='home'?'Home':'Work')+' set to where you are now.');return true}
 
 async function pantryAdd(text){
   const p=parseIng(text);if(!p.n)return;const id=sid(key(p)),o=P[id];
@@ -1704,11 +1708,11 @@ document.addEventListener('click',async e=>{
   else if(a==='padd'){const i=$('#pa'),v=i.value;if(v.trim()){pantryAdd(v);i.value='';i.focus()}else psd=!psd}
   else if(a==='punew'){puForm();return}
   else if(a==='pudel'){const rs=puRules().slice();rs.splice(+id,1);await puSave({rules:rs})}
-  else if(a==='puhome')await puSetHome();
-  else if(a==='puyes'){$('#md').style.display='none';const r=puRules()[+id];if(r)await puTake(r);return}
-  else if(a==='pusv'){const f=$('#puf').value.trim(),n=$('#pun').value.trim(),q=qty($('#puq').value)||0,am=$('#puam').checked?Math.min(23,Math.max(1,parseInt($('#puh').value)||11)):0,home=$('#puhm').checked;
+  else if(a==='puhome')await puSetHome(null,id);
+  else if(a==='puyes'){$('#md').style.display='none';for(const r of PUA.filter(r=>atOf(r)===id))await puTake(r);PUA=[];return}
+  else if(a==='pusv'){const f=$('#puf').value.trim(),n=$('#pun').value.trim(),q=qty($('#puq').value)||0,am=$('#puam').checked?Math.min(23,Math.max(1,parseInt($('#puh').value)||11)):0,at=$('#puat').value;
     if(!f||!n||!(q>0)){$('#pume').textContent='Fill in the food, the amount and the pantry item.';return}
-    $('#md').style.display='none';const rules=puRules().concat([{f,n,q,am,home}]);if(home&&!puse().home)await puSetHome({rules});else await puSave({rules})}
+    $('#md').style.display='none';const rules=puRules().concat([{f,n,q,am,at}]);if(at&&!puse()[at])await puSetHome({rules},at);else await puSave({rules})}
   else if(a==='pkch'){const i=$('#pkv');if(i)i.value=b.textContent;return}
   else if(a==='pkok'){await pkDone('ok');return}
   else if(a==='pkno'){await pkDone('no');return}
