@@ -589,7 +589,7 @@ function lbParse(t){
   // energy: prefer kcal values if given, else kJ converted
   let ev=seg.e.filter(x=>x.u==='kcal').map(x=>x.v);if(!ev.length)ev=seg.e.filter(x=>x.u==='kj').map(x=>x.v/4.184);if(!ev.length)return null;
   const tl=t.toLowerCase(),is=tl.search(/per\s*serv/),ih=tl.search(/per\s*100\s*(g|ml)|100\s*(g|ml)/),hFirst=ih>=0&&(is<0||ih<is);
-  const sl=(t.match(/serving\s*size[^\n]*(?:\n[^\n]*)?/i)||[''])[0],sm=sl.match(/(\d+(?:\.\d+)?)\s*(g|ml)\b/i),sg=sm?parseFloat(sm[1]):0,it=srvItems(sl.split('\n')[0]);
+  const sl=(t.match(/serving\s*size[^\n]*(?:\n[^\n]*)?/i)||[''])[0],sm=sl.match(/(\d+(?:\.\d+)?)\s*(g|ml)\b/i),sg=sm?parseFloat(sm[1]):0,slp=sl.split('\n'),it=srvItems(slp[0]+(slp[1]&&/^\s*[\d(]/.test(slp[1])&&!/per\s/i.test(slp[1])?' '+slp[1]:''));
   const two=ev.length>=2,pick=(a,i)=>a.length>i?a[i]:0;
   let per100=null,serv=null;
   if(two){const si=hFirst?1:0,hi=hFirst?0:1;
