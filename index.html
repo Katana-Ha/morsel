@@ -502,6 +502,8 @@ function flBox(c){
   if(FL.c!==c||!FL.st)return '';
   if(FL.st==='msg')return `<p class="m">${FL.txt}</p>`;
   if(FL.st==='done')return `<p class="m" style="font-size:12px">${FL.txt}</p>`;
+  if(FL.st==='choose'){const d=FL.d,sg=d.serv&&d.serv.g,it=d.serv&&d.serv.txt;
+    return `<div class="card" style="margin:8px 0;padding:10px"><b style="font-size:14px">Use the nutrition for</b><div style="display:flex;gap:8px;margin-top:8px"><button class="b p" style="margin:0;flex:1" data-a="fdch" data-c="${c}" data-id="s">One serving${it||sg?`<br><span style="font-size:12px;font-weight:400">${esc(it||'')}${it&&sg?' · ':''}${sg?sg+' g':''}</span>`:''}</button><button class="b" style="margin:0;flex:1" data-a="fdch" data-c="${c}" data-id="h">100 g</button></div></div>`}
   if(FL.st==='paste')return `<div class="card" style="margin:8px 0;padding:10px"><b style="font-size:14px">Paste the nutrition label</b><p class="m" style="font-size:12px">Take a photo of the nutrition panel, then copy its text with Live Text and paste it here.</p>${ltPhoto(c)}<textarea id="lbt${c}" placeholder="e.g. Energy 1520kJ 380kJ…" style="min-height:110px"></textarea>${FL.txt?`<p class="m" style="font-size:12px;color:#b91c1c">${FL.txt}</p>`:''}<div style="display:flex;gap:8px"><button class="b p" style="margin:0" data-a="lbread" data-c="${c}">Read label</button><button class="b" style="margin:0" data-a="lbx" data-c="${c}">Cancel</button></div></div>`;
   if(FL.st==='hits')return flHits.length?`<div class="m" style="font-size:12px;margin:6px 0 2px">Tap a match (values per 100 g, from USDA):</div><div style="max-height:240px;overflow:auto;border:1px solid var(--bd);border-radius:10px">${flHits.map(i=>{const r=FDB[i];return `<div data-a="flpick" data-c="${c}" data-id="${i}" style="padding:8px 10px;border-bottom:1px solid var(--bd);cursor:pointer"><div style="font-size:14px">${esc(r[0])}</div><div class="m" style="font-size:12px;margin:0">${flMac(r)}</div></div>`}).join('')}</div>`:`<p class="m">No matches for “${esc(FL.q)}”. Try a simpler word, like “carrot” rather than “baby carrots”.</p>`;
   const i=FL.i,r=FDB[i],ps=(r[5]||'').split(';').filter(Boolean).map(x=>x.split('|'));
@@ -535,7 +537,7 @@ function bcClose(){
 async function bcFind(c,code){
   if(!c)return;FL={c,st:'msg',txt:'Looking up barcode '+esc(code)+'…'};flShow(c);
   let p=null;
-  try{const r=await fetch('https://world.openfoodfacts.org/api/v2/product/'+encodeURIComponent(code)+'.json?fields=product_name,product_name_en,brands,nutriments,serving_quantity,quantity');
+  try{const r=await fetch('https://world.openfoodfacts.org/api/v2/product/'+encodeURIComponent(code)+'.json?fields=product_name,product_name_en,brands,nutriments,serving_quantity,serving_size,quantity');
     const j=await r.json();if(j&&j.status===1)p=j.product}
   catch(e){FL={c,st:'msg',txt:'Couldn’t reach the food database. Check your connection and try again.'};flShow(c);return}
   const n=(p&&p.nutriments)||{},num=x=>{const v=parseFloat(x);return isFinite(v)?v:null};
@@ -547,7 +549,7 @@ async function bcFind(c,code){
     if(c==='q')R(true);else flShow(c);return}
   const nm=(p.product_name_en||p.product_name||'').trim()||'Scanned food',br=String(p.brands||'').split(',')[0].trim();
   const sq=num(p.serving_quantity);
-  fdFill(c,{name:nm,brand:br,per100:{kcal:kc,c:num(n.carbohydrates_100g)||0,f:num(n.fat_100g)||0,p:num(n.proteins_100g)||0},serv:sq>0?{g:sq}:null},'Open Food Facts');
+  fdFill(c,{name:nm,brand:br,per100:{kcal:kc,c:num(n.carbohydrates_100g)||0,f:num(n.fat_100g)||0,p:num(n.proteins_100g)||0},serv:sq>0?{g:sq,txt:srvItems(p.serving_size||'')}:null},'Open Food Facts');
 }
 // ---- Photo for Live Text: show a photo in the page so its text can be copied with Live Text ----
 // k: 'r' = Paste a recipe, 'q'/'f' = Paste label. Spans only (no divs): the import cards are cut out with a regex that stops at </div>.
@@ -560,6 +562,15 @@ function ltShow(k){const e=$('#ltp_'+k);if(e)e.outerHTML=ltPhoto(k)}
 document.addEventListener('change',e=>{const k=e.target.dataset&&e.target.dataset.lt;if(!k)return;const f=e.target.files&&e.target.files[0];if(!f)return;
   if(LTP[k])URL.revokeObjectURL(LTP[k]);LTP[k]=URL.createObjectURL(f);ltShow(k)});
 // ---- Nutrition label text (from Live Text) ----
+// "Serving size: 30g (3 biscuits)" -> "3 biscuits"; "1 bar (40 g)" -> "1 bar"; "250mL" -> null
+function srvItems(line){
+  const L=String(line||'').replace(/^.*?serving\s*size\s*[:\-]?\s*/i,'').trim();if(!L)return null;
+  const br=L.match(/\(([^)]*)\)/),parts=[br&&br[1],L.replace(/\([^)]*\)/,'')].filter(Boolean).map(x=>x.replace(/^(approx\.?|about)\s*/i,'').trim());
+  return parts.find(x=>x&&/[a-z]/i.test(x)&&!/^\d+(\.\d+)?\s*(g|ml|grams?)\b\.?$/i.test(x))||null;
+}
+// What a number of servings is called: 2 × "3 biscuits" -> "6 biscuits"; no item count -> "2 servings"
+function srvQ(lk,n){const it=lk.items,m=it&&it.match(/^(\d+(?:\.\d+)?)\s+(.+)$/);
+  if(m)return rn(+m[1]*n)+' '+m[2];if(it)return n===1?it:rn(n)+' × '+it;return n===1?'1 serving':rn(n)+' servings'}
 function lbParse(t){
   const L=String(t||'').replace(/\r/g,'').split('\n').map(x=>x.trim()).filter(Boolean);if(!L.length)return null;
   const kind=l=>{const s=l.toLowerCase().replace(/^[-–•·*\s]+/,'');
@@ -578,33 +589,39 @@ function lbParse(t){
   // energy: prefer kcal values if given, else kJ converted
   let ev=seg.e.filter(x=>x.u==='kcal').map(x=>x.v);if(!ev.length)ev=seg.e.filter(x=>x.u==='kj').map(x=>x.v/4.184);if(!ev.length)return null;
   const tl=t.toLowerCase(),is=tl.search(/per\s*serv/),ih=tl.search(/per\s*100\s*(g|ml)|100\s*(g|ml)/),hFirst=ih>=0&&(is<0||ih<is);
-  const sm=t.match(/serving\s*size[^\d]{0,20}(\d+(?:\.\d+)?)\s*(g|ml)/i),sg=sm?parseFloat(sm[1]):0;
+  const sl=(t.match(/serving\s*size[^\n]*(?:\n[^\n]*)?/i)||[''])[0],sm=sl.match(/(\d+(?:\.\d+)?)\s*(g|ml)\b/i),sg=sm?parseFloat(sm[1]):0,it=srvItems(sl.split('\n')[0]);
   const two=ev.length>=2,pick=(a,i)=>a.length>i?a[i]:0;
   let per100=null,serv=null;
   if(two){const si=hFirst?1:0,hi=hFirst?0:1;
     serv={kcal:ev[si],c:pick(seg.c,si),f:pick(seg.f,si),p:pick(seg.p,si)};per100={kcal:ev[hi],c:pick(seg.c,hi),f:pick(seg.f,hi),p:pick(seg.p,hi)}}
   else{const v={kcal:ev[0],c:pick(seg.c,0),f:pick(seg.f,0),p:pick(seg.p,0)};if(ih>=0&&is<0)per100=v;else if(sg>0&&is>=0){serv=v}else per100=v}
   if(!per100&&serv&&sg>0)per100={kcal:serv.kcal*100/sg,c:serv.c*100/sg,f:serv.f*100/sg,p:serv.p*100/sg};
-  return{per100,serv:sg>0?Object.assign({g:sg},serv||{}):(per100?null:serv)};
+  const sv=sg>0?Object.assign({g:sg},serv||{}):(per100?null:serv);if(sv&&it)sv.txt=it;
+  return{per100,serv:sv};
 }
 // Fill Quick add ('q') or New food ('f') from scanned or pasted nutrition (values per 100 g, plus an optional serving size)
-function fdFill(c,d,src){
+function fdFill(c,d,src,ch){
   const r1=x=>Math.round((+x||0)*10)/10,set=(id,x)=>{const e=$('#'+id);if(e)e.value=x};
   const h=d.per100,sg=d.serv&&d.serv.g>0?d.serv.g:0;
+  // one serving's values: from the label, or worked out from per 100 g and the serving weight
+  const sv=d.serv&&d.serv.kcal!=null?d.serv:(h&&sg?{kcal:h.kcal*sg/100,c:h.c*sg/100,f:h.f*sg/100,p:h.p*sg/100}:null);
+  if(!ch){if(h&&sv){FL={c,st:'choose',d,src,txt:''};if(c==='q')R(true);else flShow(c);return}ch=h?'h':'s'}
+  const it=d.serv&&d.serv.txt,im=it&&it.match(/^(\d+(?:\.\d+)?)\s+(.+)$/);
   if(c==='f'){
     if(d.name&&!($('#fnm').value||'').trim())set('fnm',d.name);
     if(d.brand&&!($('#fbr').value||'').trim())set('fbr',d.brand);
-    if(h){set('fam',100);set('fun','g');set('fk',Math.round(h.kcal));set('fc',r1(h.c));set('ff',r1(h.f));set('fp',r1(h.p))}
-    else{const s=d.serv;set('fam',1);set('fun','serving');set('fk',Math.round(s.kcal));set('fc',r1(s.c));set('ff',r1(s.f));set('fp',r1(s.p))}
+    const v=ch==='h'?h:sv;
+    if(ch==='h'){set('fam',100);set('fun','g')}else if(im){set('fam',+im[1]);set('fun',im[2])}else if(it){set('fam',1);set('fun',it)}else{set('fam',1);set('fun','serving')}
+    set('fk',Math.round(v.kcal));set('fc',r1(v.c));set('ff',r1(v.f));set('fp',r1(v.p));
     const ku=$('#fku');if(ku)ku.value='kcal';
-    FL={c,st:'done',txt:'Filled in from '+esc(src)+(h?', per 100 g':', per serving')+'. Check and change anything before saving.'};flShow(c);return;
+    FL={c,st:'done',txt:'Filled in from '+esc(src)+(ch==='h'?', per 100 g':', per serving'+(it?' ('+esc(it)+')':''))+'. Check and change anything before saving.'};flShow(c);return;
   }
   if(!afo)return;
   const nm=((afo.name||'').trim()&&src!=='Open Food Facts')?afo.name.trim():(d.name||afo.name||'');
-  if(h){const g=sg||100,f=g/100;
-    Object.assign(afo,{name:nm,ku:'kcal',kcal:Math.round(h.kcal*f),c:r1(h.c*f),f:r1(h.f*f),p:r1(h.p*f),lk:{r:[nm,h.kcal,h.c,h.f,h.p],g,nm,q:g+' g'}})}
-  else{const s=d.serv;Object.assign(afo,{name:nm,ku:'kcal',kcal:Math.round(s.kcal),c:r1(s.c),f:r1(s.f),p:r1(s.p),lk:null})}
-  FL={c,st:'done',txt:'Filled in from '+esc(src)+(h?(sg?' for one serving ('+sg+' g)':' for 100 g'):' for one serving')+'. '+(h?'Change the amount below and the numbers update. ':'')+'Check anything before adding.'};
+  if(ch==='h')Object.assign(afo,{name:nm,ku:'kcal',kcal:Math.round(h.kcal),c:r1(h.c),f:r1(h.f),p:r1(h.p),lk:{r:[nm,h.kcal,h.c,h.f,h.p],g:100,nm,q:'100 g'}});
+  else{const lk={s:1,r:[nm,sv.kcal,sv.c,sv.f,sv.p],g:1,nm,items:it||null,sg};lk.q=srvQ(lk,1);
+    Object.assign(afo,{name:nm,ku:'kcal',kcal:Math.round(sv.kcal),c:r1(sv.c),f:r1(sv.f),p:r1(sv.p),lk})}
+  FL={c,st:'done',txt:'Filled in from '+esc(src)+(ch==='h'?' for 100 g':' for one serving'+(it?' ('+esc(it)+(sg?', '+sg+' g':'')+')':(sg?' ('+sg+' g)':'')))+'. Change the amount below and the numbers update. Check anything before adding.'};
   R(true);
 }
 function flShow(c){const b=$('#'+FLID[c].box);if(b)b.innerHTML=flBox(c)}
@@ -863,7 +880,7 @@ function addVn(){
   if(a.mode==='quick'){
     const rec=recentFoods();
     h+=`<div style="display:flex;gap:8px;align-items:center"><div style="position:relative;flex:1;min-width:0"><input id="afn" placeholder="What did you eat? e.g. 2 slices toast with butter" value="${esc(a.name)}" ><span id="afnq" style="position:absolute;left:11px;top:4px;bottom:8px;display:none;align-items:center;pointer-events:none;color:var(--mut);white-space:pre">· ${esc(a.lk&&a.lk.q||'')}</span></div><button class="b" style="margin:0;flex:none" data-a="flook" data-c="q">Look up</button></div><div style="display:flex;gap:8px;margin-top:6px"><button class="b" style="margin:0;flex:1" data-a="bcscan" data-c="q">Scan barcode</button><button class="b" style="margin:0;flex:1" data-a="lbpaste" data-c="q">Paste label</button></div><div id="aflr">${flBox('q')}</div><div style="margin-top:10px"><div class="m" style="font-size:12px">Calories</div><div style="display:flex;gap:8px;align-items:center"><input id="afk" type="number" value="${esc(a.kcal)}" style="flex:1;min-width:0;margin:0"><select id="afku" style="width:84px;flex:none;margin:0"><option${a.ku!=='kJ'?' selected':''}>kcal</option><option${a.ku==='kJ'?' selected':''}>kJ</option></select></div><div class="m" id="afkh" style="font-size:12px;min-height:16px;margin-top:2px">${a.ku==='kJ'&&+a.kcal?'= '+rn(+a.kcal/4.184)+' kcal':''}</div></div><div style="display:flex;gap:8px;margin-top:4px">${[['afc','Carbs g',a.c],['aff','Fat g',a.f],['afp','Protein g',a.p]].map(([id,l,v])=>`<div style="flex:1;min-width:0"><div class="m" style="font-size:12px">${l}</div><input id="${id}" type="number" value="${esc(v)}"></div>`).join('')}</div>`+errp+`<button class="b p" data-a="afadd" style="margin:10px 0">Add to ${esc(ml)}</button>`;
-    if(a.lk)h=h.replace('<button class="b p" data-a="afadd"',`<div style="display:flex;align-items:center;gap:8px;margin-top:10px"><span class="m" style="white-space:nowrap">Amount</span><input id="afg" type="number" inputmode="decimal" min="0" value="${esc(a.lk.g)}" style="flex:1;min-width:0;margin:0"><span class="m">g</span></div><div class="m" style="font-size:12px">Change the amount and the numbers above update.</div><button class="b p" data-a="afadd"`);
+    if(a.lk)h=h.replace('<button class="b p" data-a="afadd"',`<div style="display:flex;align-items:center;gap:8px;margin-top:10px"><span class="m" style="white-space:nowrap">Amount</span><input id="afg" type="number" inputmode="decimal" min="0" step="any" value="${esc(a.lk.g)}" style="flex:1;min-width:0;margin:0"><span class="m">${a.lk.s?'servings':'g'}</span></div><div class="m" style="font-size:12px">Change the amount and the numbers above update.</div><button class="b p" data-a="afadd"`);
     if(rec.length)h+='<div class="m" style="margin:14px 0 4px">Recent</div>'+rec.map(e=>`<div class="card rc" data-a="afrec" data-id="${e.id}"><b>${esc(e.name)}</b><div class="m" style="font-size:12px">${rn(e.kcal)} kcal</div></div>`).join('');
   }else if(a.mode==='recipe'){
     const r=RC[a.rid],port=afPort(r);
@@ -1264,6 +1281,7 @@ document.addEventListener('click',async e=>{
   else if(a==='bcx'){bcClose();return}
   else if(a==='bcnum'){const v=(($('#scnum')||{}).value||'').replace(/\D/g,'');if(v.length>=6){const c=BCS&&BCS.c;bcClose();bcFind(c,v)}else{const m=$('#scm');if(m)m.textContent='Type all the numbers under the barcode.'}return}
   else if(a==='lbpaste'){if(b.dataset.c==='q')snapAf();FL={c:b.dataset.c,st:'paste',txt:''};flShow(b.dataset.c);setTimeout(()=>{const t=$('#lbt'+b.dataset.c);if(t)t.focus()},50);return}
+  else if(a==='fdch'){if(FL.st==='choose'&&FL.d){if(b.dataset.c==='q')snapAf();fdFill(b.dataset.c,FL.d,FL.src,id)}return}
   else if(a==='ltx'){if(LTP[id])URL.revokeObjectURL(LTP[id]);delete LTP[id];ltShow(id);return}
   else if(a==='lbx'){FL={c:null,st:null};flShow(b.dataset.c);return}
   else if(a==='lbread'){const c=b.dataset.c,t=(($('#lbt'+c)||{}).value||'');const d=lbParse(t);
@@ -1684,8 +1702,10 @@ document.addEventListener('keydown',e=>{if(e.key==='Enter'&&(e.target.id==='fnm'
 let afnC=null;
 function afnQ(){
   const ni=$('#afn'),sp=$('#afnq');if(!ni||!sp)return;
-  const q=afo&&afo.lk&&afo.lk.g&&afo.lk.q;if(!q){sp.style.display='none';ni.style.paddingRight='';return}
-  sp.textContent=' · '+q;const cs=getComputedStyle(ni);sp.style.font=cs.font;
+  if(!ni.dataset.ph)ni.dataset.ph=ni.placeholder;
+  const q=afo&&afo.lk&&afo.lk.g&&afo.lk.q;if(!q){sp.style.display='none';ni.style.paddingRight='';ni.placeholder=ni.dataset.ph;return}
+  ni.placeholder=ni.value?ni.dataset.ph||ni.placeholder:'';
+  sp.textContent=(ni.value?' · ':'')+q;const cs=getComputedStyle(ni);sp.style.font=cs.font;
   afnC=afnC||document.createElement('canvas');const cx=afnC.getContext('2d');cx.font=cs.font;
   const pl=parseFloat(cs.paddingLeft)||0,bl=parseFloat(cs.borderLeftWidth)||0,tw=cx.measureText(ni.value).width,sw=cx.measureText(sp.textContent).width;
   const left=Math.min(bl+pl+tw,ni.clientWidth-sw-4);
@@ -1705,12 +1725,12 @@ document.addEventListener('touchcancel',()=>swEnd(false));
 })();
 document.addEventListener('input',e=>{
   if(e.target.id!=='afg'||!afo||!afo.lk)return;
-  const r=afo.lk.r||(FDB&&FDB[afo.lk.i]),g=qty(e.target.value)||0,f=g/100,v=x=>Math.round(x*f*10)/10;if(!r)return;
+  const r=afo.lk.r||(FDB&&FDB[afo.lk.i]),g=qty(e.target.value)||0,f=afo.lk.s?g:g/100,v=x=>Math.round(x*f*10)/10;if(!r)return;
   const set=(id,x)=>{const el=$('#'+id);if(el)el.value=x};
   afo.lk.g=g;afo.kcal=Math.round(r[1]*f);afo.c=v(r[2]);afo.f=v(r[3]);afo.p=v(r[4]);
   afo.ku='kcal';{const u=$('#afku');if(u)u.value='kcal';const hh=$('#afkh');if(hh)hh.textContent=''}
   set('afk',afo.kcal);set('afc',afo.c);set('aff',afo.f);set('afp',afo.p);
-  afo.lk.q=g+' g';afnQ();
+  afo.lk.q=afo.lk.s?srvQ(afo.lk,g):g+' g';afnQ();
 });
 document.addEventListener('input',e=>{if(e.target.id==='pst')e.target.value='';if(e.target.tagName==='TEXTAREA')grow(e.target);if(e.target.id==='q'){q=e.target.value;panel();const l=$('#list');if(l)l.innerHTML=q.trim()?'':list()}else if(e.target.id==='rqi'){rq=e.target.value;$('#rl').innerHTML=rlist()}else if(e.target.id==='lkq'){$('#lkl').innerHTML=lkList(e.target.value)}else if(e.target.id==='fsq'){fsrch=e.target.value;$('#fsl').innerHTML=fsList()}else if(e.target.id==='eam'&&entO&&entO.num){const nv=qty(e.target.value),pv=$('#eprev');if(pv&&isFinite(nv)){const f=nv/entO.num;pv.textContent=Math.round(entO.k*f)+' kcal · Carbs '+Math.round(entO.c*f)+' g · Fat '+Math.round(entO.f*f)+' g · Protein '+Math.round(entO.p*f)+' g'}}else if(e.target.id==='afq'&&afo){afo.q=e.target.value;$('#afl').innerHTML=(afo.mode==='foods'?foodsList():afList())}});
 
