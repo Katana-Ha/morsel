@@ -303,7 +303,7 @@ function packSet(n,v){const m=Object.assign({},packs());if(v)m[pnm(n)]=v;else de
 const amtS=(q,u)=>(Math.round(q*1000)/1000)+(u?' '+u:'');
 // "1.5 kg", "500g", "6", "2 litres" -> {q,u}; null if it isn't an amount
 function amtP(s){s=String(s||'').trim().replace(/(\d)([a-zA-Z])/,'$1 $2');if(!s)return null;const p=parseIng(s+' x');if(p.q==null||!(p.q>0))return null;
-  if(p.n!=='x'){const w=p.n.replace(/\s*x$/,'').trim().toLowerCase();if(/^(litres?|liters?|ltr)$/.test(w))p.u='l';else if(/^(ea|each|pk|pack|packs|items?)$/.test(w))p.u='';else return null}
+  if(p.n!=='x'){const w=p.n.replace(/\s*x$/,'').trim().toLowerCase();if(/^(litres?|liters?|ltrs?)$/.test(w))p.u='l';else if(/^(grams?|gms?|grammes?)$/.test(w))p.u='g';else if(/^(kilograms?|kilos?|kgs)$/.test(w))p.u='kg';else if(/^(millilitres?|milliliters?|mls)$/.test(w))p.u='ml';else if(/^(ea|each|pk|pack|packs|items?)$/.test(w))p.u='';else return null}
   return{q:p.q,u:p.u}}
 // add an amount to the pantry, joining an item of the same name whose units convert; q null = have it, amount unknown
 async function pPut(n,q,u,pid){
@@ -445,6 +445,14 @@ function pnsList(){const td=shop().filter(i=>!C[i.id]);
 function pnsCard(){return `<div class="card"><b>Pak’nSave</b><p class="m">Shows a Shop at Pak’nSave button on your shopping list. It opens a Pak’nSave search for each item so you can add them to your trolley on their website.</p><div class="row"><span>Show the button</span><button class="b${pnsOn()?' p':''}" data-a="pnstog">${pnsOn()?'On':'Off'}</button></div><p class="m" style="margin:10px 0 0">Your Pak’nSave login isn’t kept in Morsel. Sign in on the Pak’nSave website the first time and let your phone save the password (iCloud Keychain on iPhone). It fills it in for you after that, and the password never leaves your phone’s password store.</p><span></span></div>`}
 
 // swipe away: remove from the pantry without adding it to the shopping list
+function pantryEd(id){const p=P[id];if(!p)return;
+  $('#md').innerHTML=`<div class="card" style="max-width:340px;width:100%"><b>Edit pantry item</b><p class="m" style="margin:8px 0 2px">How much you have (leave empty if you don’t know)</p><input id="pea" value="${p.has?esc(amtS(p.q,p.u)):''}" placeholder="e.g. 1.2 kg or 6"><p class="m" style="margin:8px 0 2px">Name</p><input id="pen" value="${esc(p.n)}"><p class="m" id="pem" style="margin:0 0 6px"></p><button class="b p" data-a="pesv" data-id="${esc(id)}">Save</button><button class="b" data-a="tx">Cancel</button></div>`;
+  $('#md').style.display='flex';setTimeout(()=>{const i=$('#pea');if(i){i.focus();i.select()}},50)}
+async function pantryEdSave(id){const p=P[id];if(!p)return;const t=$('#pea').value.trim(),n=$('#pen').value.trim()||p.n,v=t?amtP(t):null;
+  if(t&&!v){$('#pem').textContent='Type an amount like 1.2 kg, 500 g, 2 l or 6.';return}
+  $('#md').style.display='none';const snap=Object.assign({},p);
+  await db.doc('pantry/'+id).set({n,u:v?v.u:p.u,has:!!v,q:v?v.q:0});
+  showUndo('',()=>db.doc('pantry/'+id).set(snap),'Changed '+n+(v?' to '+amtS(v.q,v.u):''))}
 function pantryDel(id){const it=P[id];if(!it)return;const snap=Object.assign({},it);db.doc('pantry/'+id).delete();showUndo('',()=>db.doc('pantry/'+id).set(snap),'Removed '+snap.n+' from the pantry');R(true)}
 async function pantryAdd(text){
   const p=parseIng(text);if(!p.n)return;const id=sid(key(p)),o=P[id];
@@ -1360,8 +1368,8 @@ function pantryV(){
   if(sq&&ps.length){ps=ps.filter(([id,i])=>i.n.toLowerCase().includes(sq)||pnm(i.n).includes(pnm(sq)));
     if(!ps.length)return `<div class="card"><p class="m" style="margin:0">No “${esc(pq.trim())}” in the pantry. Tap + to add it.</p></div>`}
   if(!ps.length)return '<div class="card"><p class="m">Pantry is empty. Tick items on your shopping list and they appear here, or tap + with nothing typed to paste a Pak’nSave order.</p></div>';
-  const tip='<p class="m" style="font-size:12px;margin:4px 2px 0">Tap Out when something runs out: it’s added to your shopping list. Swipe left to remove it without adding it. Cooking a recipe takes its ingredients off. Tap + with nothing typed to paste a Pak’nSave order.</p>';
-  const row=([id,i])=>`<div class="row pr swd" data-sw="pantry" data-id="${id}"><span>${esc(fmt(i))}</span><button class="b" data-a="pout" data-id="${id}">Out</button></div>`;
+  const tip='<p class="m" style="font-size:12px;margin:4px 2px 0">Tap Out when something runs out: it’s added to your shopping list. Tap an item to change its amount. Swipe left to remove it without adding it. Cooking a recipe takes its ingredients off. Tap + with nothing typed to paste a Pak’nSave order.</p>';
+  const row=([id,i])=>`<div class="row pr swd" data-sw="pantry" data-id="${id}"><span data-a="ped" data-id="${id}" style="flex:1;cursor:pointer">${esc(fmt(i))}</span><button class="b" data-a="pout" data-id="${id}">Out</button></div>`;
   return ORD.filter(c=>ps.some(([id,i])=>cat(i.n)===c)).map(c=>`<h3 style="margin:14px 0 6px;font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)">${esc(c)}</h3><div class="card">${ps.filter(([id,i])=>cat(i.n)===c).map(row).join('')}</div>`).join('')+(sq?`<p class="m" style="font-size:12px;margin:8px 2px 0">Tap + to add “${esc(pq.trim())}” to the pantry.</p>`:tip);
 }
 function pantryV0(){
@@ -1762,6 +1770,8 @@ document.addEventListener('click',async e=>{
   else if(a==='pnsf'){const it=shop().find(x=>x.id===id);if(it){window.open(pnsUrl(it.n),'_blank','noopener');PNS.add(id);pnsList()}return}
   else if(a==='pnstog')await db.doc('settings/paknsave').set({on:!pnsOn()});
   else if(a==='puamt')await puSave({amt:!puAmtOn()});
+  else if(a==='ped'){pantryEd(id);return}
+  else if(a==='pesv'){await pantryEdSave(id)}
   else if(a==='punew'){puForm();return}
   else if(a==='puedit'){puForm(+id);return}
   else if(a==='pudel'){const rs=puRules().slice();rs.splice(+id,1);await puSave({rules:rs})}
