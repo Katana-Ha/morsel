@@ -451,12 +451,18 @@ async function pantryAdd(text){
   await db.doc('pantry/'+id).set({n:p.n,u:p.u,has:!!(p.q!=null||(o&&o.has)),q:((o&&o.q)||0)+(p.q||0)});
 }
 
+// keep the screen on while a recipe is open (Screen Wake Lock; released when you leave it or switch apps)
+let rwl=null,rwlP=false;
+function rwlSync(){const want=!!(vw&&!edit&&tab==='recipes')&&document.visibilityState==='visible';
+  if(want&&!rwl&&!rwlP&&navigator.wakeLock){rwlP=true;navigator.wakeLock.request('screen').then(l=>{rwlP=false;if(!(vw&&!edit&&tab==='recipes')){l.release();return}rwl=l;l.addEventListener('release',()=>{if(rwl===l)rwl=null})}).catch(()=>{rwlP=false})}
+  else if(!want&&rwl){const l=rwl;rwl=null;l.release().catch(()=>{})}}
+document.addEventListener('visibilitychange',()=>rwlSync());
 function R(force){
   if(!force&&((edit&&!nc)||(/INPUT|TEXTAREA/.test(document.activeElement.tagName)&&!/^(xa|pa)$/.test(document.activeElement.id))))return;
   const bh=addbar()+((db&&tab==='recipes'&&!edit&&!vw&&!impm&&!pick&&!rch&&!sl)?`${rsd?'<div class="sd"><button data-a="rnew">Type in recipe</button><button data-a="rpaste">Paste a recipe</button><button data-a="rweb">From a website</button><button data-a="rpap">From Paprika</button></div>':''}<div class="addbar"><span class="srch"><input id="q" placeholder="Search recipes" value="${esc(q)}"><button type="button" class="sx" data-a="sclr" aria-label="Clear search"><svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></span><button data-a="rmenu" aria-label="Add recipe"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button></div>`:'');
   const nh='<div class="tb">'+[['recipes','Recipes'],['shop','Shop'],['week','Diary'],['pantry','Pantry'],['imp','More']]
     .map(([k,l])=>`<button class="${tab===k&&!edit?'on':''}" data-a="tab" data-id="${k}">${ICO[k]}<span>${l}</span>${k==='week'&&wk().length?`<i class="bd">${wk().length}</i>`:''}</button>`).join('')+'</div>';
-  document.documentElement.classList.toggle('rv',!!(vw&&!edit));
+  document.documentElement.classList.toggle('rv',!!(vw&&!edit));rwlSync();
   if(nh!==lastNav){lastNav=nh;$('#nav').innerHTML=nh}
   if(bh!==lastBar){lastBar=bh;$('#bar').innerHTML=bh}
   let h='';
