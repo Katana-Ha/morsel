@@ -403,21 +403,32 @@ async function pTake1(n,q,u){const id=pMatch(n),p=id&&P[id];if(!p||!p.has)return
   const amt=pConvX(q,u||'',p.u);if(amt==null)return{miss:n};
   const prev=Object.assign({},P[id]),nq=Math.round((p.q-amt)*1000)/1000;let x=null;
   if(nq<=0.001)x=await pantryOut(id,prev);else await db.doc('pantry/'+id).set(Object.assign({},p,{q:nq}));
-  return{undo:()=>{db.doc('pantry/'+id).set(prev);if(x)db.doc('extras/'+x).delete()},msg:qn(Math.round(q*1000)/1000,p.n,u)+(nq>0.001?' ('+amtS(nq,p.u)+' left)':' (the last, added to '+pList().name+')')}}
-function pTakeShow(rs){const ok=rs.filter(r=>r&&r.undo);
+  return{t:{id,n:p.n,u:p.u,q:Math.round(amt*1000)/1000},undo:()=>{db.doc('pantry/'+id).set(prev);if(x)db.doc('extras/'+x).delete()},msg:qn(Math.round(q*1000)/1000,p.n,u)+(nq>0.001?' ('+amtS(nq,p.u)+' left)':' (the last, added to '+pList().name+')')}}
+function pTakeShow(rs,after){const ok=rs.filter(r=>r&&r.undo);
   if(!ok.length){const m=rs.filter(r=>r&&r.miss&&r.rule);if(m.length)showUndo('',null,'Logged. '+m.map(r=>r.miss).join(', ')+' isn’t in the pantry with an amount that fits, so nothing was taken off.');return}
-  showUndo('',()=>ok.forEach(r=>r.undo()),'Took '+ok.map(r=>r.msg).join(', ')+' from the pantry')}
-async function puLog(es,meal,date){
-  if(date!==ymd(new Date()))return;const rs=puRules(),h=new Date().getHours();let here;const ask=[],done=[];
-  for(const e of es){const nm=String(e.name||'').toLowerCase();let hit=false;
+  showUndo('',()=>{ok.forEach(r=>r.undo());if(after)after()},'Took '+ok.map(r=>r.msg).join(', ')+' from the pantry')}
+// prs: the promises of the diary entries being added, so each entry can remember what it took (pt) and give it back if changed or deleted
+async function puLog(es,meal,date,prs){
+  const td=ymd(new Date()),today=date===td;if(!today&&date!==addD(td,-1))return;
+  const rs=today?puRules():[],h=new Date().getHours();let here;const ask=[],done=[],pts=es.map(()=>[]);
+  for(const [ei,e] of es.entries()){const nm=String(e.name||'').toLowerCase();let hit=false;
     for(const r of rs){if(!r.f||!(' '+nm.replace(/[^a-z0-9]+/g,' ')+' ').includes(' '+String(r.f).toLowerCase().replace(/[^a-z0-9]+/g,' ').trim()+' '))continue;hit=true;
       if(r.am&&!(h<r.am||meal==='b'||meal==='ms'))continue;
       const at=atOf(r);if(at){const pl=puse()[at];if(!pl)continue;if(here===undefined)here=await puHere();
         if(!here||here.acc>1000){ask.push(r);continue}
         if(geoD(here,pl)>Math.max(250,here.acc||0))continue}
-      done.push(Object.assign(await pTake1(r.n,+r.q||1,r.u||''),{rule:true}))}
-    if(!hit&&puAmtOn()){const a=entAmt(e);if(a)done.push(await pTake1(a.n,a.q,a.u))}}
-  pTakeShow(done);if(ask.length)puAsk(ask)}
+      const x=Object.assign(await pTake1(r.n,+r.q||1,r.u||''),{rule:true});done.push(x);if(x.t)pts[ei].push(Object.assign(x.t,{a:0}))}
+    if(!hit&&puAmtOn()){const a=entAmt(e);if(a){const x=await pTake1(a.n,a.q,a.u);done.push(x);if(x.t)pts[ei].push(Object.assign(x.t,{a:1}))}}}
+  const setPt=v=>{if(prs)prs.forEach((p,i)=>{if(pts[i].length)Promise.resolve(p).then(ref=>{if(ref&&ref.id)db.doc('data/users/'+uid+'/'+ref.id).update({pt:v?pts[i]:[]})}).catch(()=>{})})};
+  setPt(true);pTakeShow(done,()=>setPt(false));if(ask.length)puAsk(ask)}
+// give back to / take again from the pantry what an entry recorded (t: {id,n,u,q})
+async function pGive(t,q){q=q==null?t.q:q;const p=P[t.id];
+  if(p&&p.has){const a=pConvX(q,t.u,p.u);await db.doc('pantry/'+t.id).set(Object.assign({},p,{q:Math.round((p.q+(a==null?q:a))*1000)/1000}))}
+  else await db.doc('pantry/'+t.id).set({n:p?p.n:t.n,u:t.u,has:true,q:Math.round(q*1000)/1000})}
+async function pTakeAgain(t,q){q=q==null?t.q:q;const p=P[t.id];if(!p||!p.has)return;const a=pConvX(q,t.u,p.u),nq=Math.round((p.q-(a==null?q:a))*1000)/1000;
+  if(nq<=0.001)await db.doc('pantry/'+t.id).delete();else await db.doc('pantry/'+t.id).set(Object.assign({},p,{q:nq}))}
+const amtN=(q,u)=>u==='kg'&&q<1?amtS(Math.round(q*1000),'g'):u==='l'&&q<1?amtS(Math.round(q*1000),'ml'):amtS(q,u);
+const ptTxt=pt=>pt.map(t=>amtN(t.q,t.u)+' '+t.n).join(', ');
 async function puTake(r){pTakeShow([Object.assign(await pTake1(r.n,+r.q||1,r.u||''),{rule:true})])}
 // location unknown: ask once where you are, then take what applies there
 let PUA=[];
@@ -425,7 +436,7 @@ function puAsk(rs){PUA=rs;const ats=[...new Set(rs.map(atOf))];
   $('#md').innerHTML=`<div class="card" style="max-width:340px;width:100%"><b>Where are you?</b><p class="m">Couldn’t check your location, so Morsel doesn’t know whether to take ${esc(rs.map(r=>qn(r.q,r.n,r.u||'')).join(' or '))} from the pantry.</p>${ats.map(a=>`<button class="b p" data-a="puyes" data-id="${a}">At ${a}</button>`).join('')}<button class="b" data-a="tx">Somewhere else</button></div>`;
   $('#md').style.display='flex'}
 function puCard(){const rs=puRules(),pl=k=>`<div class="row"><span>${k==='home'?'Home':'Work'} <span class="m">· ${puse()[k]?'set':'not set yet'}</span></span><button class="b" data-a="puhome" data-id="${k}">${puse()[k]?'Set to here again':'Set to where I am now'}</button></div>`;
-  return `<div class="card"><b>Pantry use</b><p class="m">Logging a food with an amount, like 150 g chicken breast, takes that much off the matching pantry item. The list below is for foods that don’t say what they use, like a coffee pod for a coffee, or 40 g of milk for a tea. Set home and work while you’re there. Only today’s logs count.</p><div class="row"><span>Take logged amounts off the pantry</span><button class="b${puAmtOn()?' p':''}" data-a="puamt">${puAmtOn()?'On':'Off'}</button></div>${rs.map((r,i)=>`<div class="row"><span data-a="puedit" data-id="${i}" style="flex:1;cursor:pointer">${esc(r.f)} <span class="m">→ ${esc(puDesc(r))}</span> <span style="color:var(--mut)">›</span></span><button class="b" data-a="pudel" data-id="${i}">Remove</button></div>`).join('')||'<p class="m" style="margin:8px 0">None yet.</p>'}<button class="b p" style="margin-top:8px" data-a="punew">+ New</button><div style="margin-top:10px">${pl('home')}${pl('work')}</div><span></span></div>`}
+  return `<div class="card"><b>Pantry use</b><p class="m">Logging a food with an amount, like 150 g chicken breast, takes that much off the matching pantry item. The list below is for foods that don’t say what they use, like a coffee pod for a coffee, or 40 g of milk for a tea. Set home and work while you’re there. Logged amounts count for today and yesterday; the list below only for today. Changing an entry’s amount or deleting it puts the difference back.</p><div class="row"><span>Take logged amounts off the pantry</span><button class="b${puAmtOn()?' p':''}" data-a="puamt">${puAmtOn()?'On':'Off'}</button></div>${rs.map((r,i)=>`<div class="row"><span data-a="puedit" data-id="${i}" style="flex:1;cursor:pointer">${esc(r.f)} <span class="m">→ ${esc(puDesc(r))}</span> <span style="color:var(--mut)">›</span></span><button class="b" data-a="pudel" data-id="${i}">Remove</button></div>`).join('')||'<p class="m" style="margin:8px 0">None yet.</p>'}<button class="b p" style="margin-top:8px" data-a="punew">+ New</button><div style="margin-top:10px">${pl('home')}${pl('work')}</div><span></span></div>`}
 function puForm(i){
   const r=i!=null&&puRules()[i],v=(k,d)=>esc(r?(r[k]==null?d:r[k]):d),at=r?atOf(r):'home';
   const ns=[...new Set(Object.values(P).map(x=>x.n))].sort();
@@ -1271,8 +1282,8 @@ function showUndo(label,fn,full){
 function delEntry(id){
   const e=DI[id];if(!e||!uid)return;
   const u=uid,d=JSON.parse(JSON.stringify(e));
-  delete DI[id];db.doc('data/users/'+uid+'/'+id).delete();R(true);
-  showUndo(e.name,()=>{if(u!==uid)return;DI[id]=d;db.doc('data/users/'+u+'/'+id).set(d)});
+  delete DI[id];db.doc('data/users/'+uid+'/'+id).delete();R(true);const pt=d.pt||[];pt.forEach(t=>pGive(t));
+  showUndo(e.name,()=>{if(u!==uid)return;DI[id]=d;db.doc('data/users/'+u+'/'+id).set(d);pt.forEach(t=>pTakeAgain(t))},pt.length?'Removed '+e.name+' · put '+ptTxt(pt)+' back in the pantry':null);
 }
 function hideUndo(){clearTimeout(undoT);undoE=null;const t=$('#undo');if(t)t.style.display='none';document.documentElement.classList.remove('un')}
 function undoDel(){const f=undoE;hideUndo();if(f)f();R(true)}
@@ -1513,6 +1524,8 @@ document.addEventListener('click',async e=>{
     if(!entO||!(nv>0)){$('#md').style.display='none';return}
     const fac=nv/entO.num,upd={kcal:entO.k*fac,c:entO.c*fac,f:entO.f*fac,p:entO.p*fac,qty:am.value.trim()+(entO.unit?' '+entO.unit:'')};
     $('#md').style.display='none';
+    const pt=(DI[id]&&DI[id].pt)||[];if(pt.some(t=>t.a)&&Math.abs(fac-1)>1e-9){upd.pt=pt.map(t=>{if(!t.a)return t;const d=t.q*(fac-1);if(d>0)pTakeAgain(t,d);else pGive(t,-d);return Object.assign({},t,{q:Math.round(t.q*fac*1000)/1000})});
+      const ch=upd.pt.filter(t=>t.a);showUndo('',null,ch.map(t=>{const o=pt.find(x=>x.id===t.id);return t.q>o.q?'Took '+amtN(t.q-o.q,t.u)+' more '+t.n+' from the pantry':'Put '+amtN(o.q-t.q,t.u)+' '+t.n+' back in the pantry'}).join(' · '))}
     db.doc('data/users/'+uid+'/'+id).update(upd).catch(()=>{err='Couldn\u2019t save that change. Please try again.';R(true)});
   }
   else if(a==='msec'){moreSec=id;msg=''}
@@ -1584,9 +1597,9 @@ document.addEventListener('click',async e=>{
       else es=(m.items||[]).map(x=>Object.assign({},x));
     }
     if(es.length){
-      const base=Date.now();es.forEach((e,i)=>db.collection('data/users/'+uid).add(Object.assign({k:'e',date:ddate,meal:afo.meal,t:base+i},e)).catch(()=>{err='Some items couldn\u2019t be saved.';R(true)}));
+      const base=Date.now(),eprs=es.map((e,i)=>db.collection('data/users/'+uid).add(Object.assign({k:'e',date:ddate,meal:afo.meal,t:base+i},e)).catch(()=>{err='Some items couldn\u2019t be saved.';R(true)}));
       const lab=((M6.find(m=>m[0]===afo.meal)||[])[1]||'').toLowerCase();
-      puLog(es,afo.meal,ddate);dview=afo.from||null;afo=null;dmsg='Added to '+lab;
+      puLog(es,afo.meal,ddate,eprs);dview=afo.from||null;afo=null;dmsg='Added to '+lab;
       setTimeout(()=>{dmsg='';R()},2500);
     }
   }
@@ -1615,9 +1628,9 @@ document.addEventListener('click',async e=>{
       else e={name:afo.name.trim(),qty:afo.lk&&afo.lk.q&&afo.lk.g?afo.lk.q:'',kcal:Math.round((+afo.kcal||0)/(afo.ku==='kJ'?4.184:1)*10)/10,c:+afo.c||0,f:+afo.f||0,p:+afo.p||0};
     }
     if(e){
-      db.collection('data/users/'+uid).add(Object.assign({k:'e',date:ddate,meal:afo.meal,t:Date.now()},e)).catch(()=>{err='Couldn\u2019t save that. Please try again.';R(true)});
+      const epr=db.collection('data/users/'+uid).add(Object.assign({k:'e',date:ddate,meal:afo.meal,t:Date.now()},e)).catch(()=>{err='Couldn\u2019t save that. Please try again.';R(true)});
       const lab=((M6.find(m=>m[0]===afo.meal)||[])[1]||'').toLowerCase();
-      const ml=afo.meal;dview=afo.from||null;afo=null;dmsg='Added to '+lab;if(e.rid)cookAsk(e.rid);else puLog([e],ml,ddate);
+      const ml=afo.meal;dview=afo.from||null;afo=null;dmsg='Added to '+lab;if(e.rid)cookAsk(e.rid);else puLog([e],ml,ddate,[epr]);
       setTimeout(()=>{dmsg='';R()},2500);
     }
   }
