@@ -736,8 +736,8 @@ function flBox(c){
   if(FL.c!==c||!FL.st)return '';
   if(FL.st==='msg')return `<p class="m">${FL.txt}</p>`;
   if(FL.st==='done')return `<p class="m" style="font-size:12px">${FL.txt}</p>`;
-  if(FL.st==='choose'){const d=FL.d,sg=d.serv&&d.serv.g,it=d.serv&&d.serv.txt;
-    return `<div class="card" style="margin:8px 0;padding:10px"><div style="display:flex;align-items:center;justify-content:space-between;height:20px"><b style="font-size:14px">Use the nutrition for</b><button class="pl sm" style="margin:-6px 0;${FL.pick?'':'opacity:.35'}" data-a="fdok" data-c="${c}" aria-label="Use this">${CHKI}</button></div><div style="display:flex;gap:8px;margin-top:8px"><button class="b${FL.pick==='s'?' p':''}" style="margin:0;flex:1" data-a="fdch" data-c="${c}" data-id="s">One serving${it||sg?`<br><span style="font-size:12px;font-weight:400">${esc(it||'')}${it&&sg?' · ':''}${sg?sg+' g':''}</span>`:''}</button><button class="b${FL.pick==='h'?' p':''}" style="margin:0;flex:1" data-a="fdch" data-c="${c}" data-id="h">100 g</button></div></div>`}
+  if(FL.st==='choose'){const d=FL.d,sg=d.serv&&d.serv.g,it=d.serv&&d.serv.txt,muL=d.mu==='ml'?'mL':'g',sgT=sg?(d.serv.est?'about ':'')+sg+' '+muL:'';
+    return `<div class="card" style="margin:8px 0;padding:10px"><div style="display:flex;align-items:center;justify-content:space-between;height:20px"><b style="font-size:14px">Use the nutrition for</b><button class="pl sm" style="margin:-6px 0;${FL.pick?'':'opacity:.35'}" data-a="fdok" data-c="${c}" aria-label="Use this">${CHKI}</button></div><div style="display:flex;gap:8px;margin-top:8px"><button class="b${FL.pick==='s'?' p':''}" style="margin:0;flex:1" data-a="fdch" data-c="${c}" data-id="s">One serving${it||sg?`<br><span style="font-size:12px;font-weight:400">${esc(it||'')}${it&&sg?' · ':''}${sgT}</span>`:''}</button><button class="b${FL.pick==='h'?' p':''}" style="margin:0;flex:1" data-a="fdch" data-c="${c}" data-id="h">100 ${muL}</button></div></div>`}
   if(FL.st==='paste')return `<div class="card" style="margin:8px 0;padding:10px"><b style="font-size:14px">Paste the nutrition label</b><p class="m" style="font-size:12px">Take a photo of the nutrition panel, then copy its text with Live Text and paste it here.</p>${ltPhoto(c)}<textarea id="lbt${c}" placeholder="e.g. Energy 1520kJ 380kJ…" style="min-height:110px"></textarea>${FL.txt?`<p class="m" style="font-size:12px;color:#b91c1c">${FL.txt}</p>`:''}<div style="display:flex;gap:8px"><button class="b p" style="margin:0" data-a="lbread" data-c="${c}">Read label</button><button class="b" style="margin:0" data-a="lbx" data-c="${c}">Cancel</button></div></div>`;
   if(FL.st==='hits')return flHits.length?`<div class="m" style="font-size:12px;margin:6px 0 2px">Tap a match (values per 100 g, from USDA):</div><div style="max-height:240px;overflow:auto;border:1px solid var(--bd);border-radius:10px">${flHits.map(i=>{const r=FDB[i];return `<div data-a="flpick" data-c="${c}" data-id="${i}" style="padding:8px 10px;border-bottom:1px solid var(--bd);cursor:pointer"><div style="font-size:14px">${esc(r[0])}</div><div class="m" style="font-size:12px;margin:0">${flMac(r)}</div></div>`}).join('')}</div>`:`<p class="m">No matches for “${esc(FL.q)}”. Try a simpler word, like “carrot” rather than “baby carrots”.</p>`;
   const i=FL.i,r=FDB[i],ps=(r[5]||'').split(';').filter(Boolean).map(x=>x.split('|'));
@@ -808,25 +808,27 @@ function srvItems(line){
 function srvX(s,k){const m=String(s).trim().match(/^(\d+(?:\.\d+)?)\s+(.+)$/);if(!m)return k===1?s:(Math.round(k*100)/100)+' × '+s;const n=Math.round(+m[1]*k*100)/100;return n+' '+(n===1?lkOne(m[2]):/s$/i.test(m[2])?m[2]:m[2]+'s')}
 const lkOne=u=>String(u).replace(/(\w+)$/,w=>/^\w{1,4}$/.test(w)?w.replace(/s$/i,''):/[kgn]ies$/i.test(w)?w.slice(0,-1):/ies$/i.test(w)?w.slice(0,-3)+'y':/(ch|sh|x|ss)es$/i.test(w)?w.slice(0,-2):/[^s]s$/i.test(w)?w.slice(0,-1):w);
 function lkUnits(lk){const u=[];if(lk.rs)u.push('srv');if(lk.rs&&lk.ni>1)u.push('item');if(lk.r100)u.push('g');return u}
-function lkLabel(lk,u){return u==='g'?'1 g':u==='item'?'1 '+lkOne(lk.iu):'Servings'}
+const lkMu=lk=>lk.mu==='ml'?'mL':'g';
+function lkLabel(lk,u){return u==='g'?'1 '+lkMu(lk):u==='item'?'1 '+lkOne(lk.iu):'Servings'}
 // per-unit values and the amount's description
 function lkApply(){
   const lk=afo&&afo.lk;if(!lk||!lk.L)return;const n=+lk.g||0,r1=x=>Math.round((+x||0)*10)/10;
   const b=lk.u==='g'?lk.r100:lk.rs,f=lk.u==='g'?n/100:lk.u==='item'?n/lk.ni:n;if(!b)return;
   afo.kcal=Math.round(b.kcal*f);afo.c=r1(b.c*f);afo.f=r1(b.f*f);afo.p=r1(b.p*f);
-  lk.q=lk.u==='g'?rn(n)+' g':lk.u==='item'?rn(n)+' '+(n===1?lkOne(lk.iu):lk.iu):srvQ(lk,n);
+  lk.q=lk.u==='g'?rn(n)+' '+(lk.mu==='ml'?'ml':'g'):lk.u==='item'?rn(n)+' '+(n===1?lkOne(lk.iu):lk.iu):srvQ(lk,n);
 }
 // one unit expressed in servings, to convert the amount when switching units
 function lkPerSrv(lk,u){return u==='srv'?1:u==='item'?1/lk.ni:(lk.sg?1/lk.sg:0)}
 function lkBtns(lk){
   if(!lk.L)return '<span class="m">g</span>';
-  const us=lkUnits(lk);if(us.length<2)return `<span class="m" style="white-space:nowrap">${lk.u==='g'?'g':lk.u==='item'?esc(lk.iu):'servings'}</span>`;
+  const us=lkUnits(lk);if(us.length<2)return `<span class="m" style="white-space:nowrap">${lk.u==='g'?lkMu(lk):lk.u==='item'?esc(lk.iu):'servings'}</span>`;
   return us.map(u=>`<button class="b${lk.u===u?' p':''}" style="margin:0;padding:8px 10px;white-space:nowrap" data-a="lku" data-id="${u}">${esc(lkLabel(lk,u))}</button>`).join('');
 }
 // What a number of servings is called: 2 × "3 biscuits" -> "6 biscuits"; no item count -> "2 servings"
 function srvQ(lk,n){const it=lk.items,m=it&&it.match(/^(\d+(?:\.\d+)?)\s+(.+)$/);
   if(m)return rn(+m[1]*n)+' '+m[2];if(it)return n===1?it:rn(n)+' × '+it;return n===1?'1 serving':rn(n)+' servings'}
 function lbParse(t){
+  t=String(t||'').replace(/[<$]\s*(\d+(?:\.\d+)?)9(?![\d.])(?!\s*[gm%])/g,'<$1g');
   const L=String(t||'').replace(/\r/g,'').split('\n').map(x=>x.trim()).filter(Boolean);if(!L.length)return null;
   const kind=l=>{const s=l.toLowerCase().replace(/^[-–•·*\s]+/,'');
     if(/^(saturated|trans|poly|mono|sugars?|sodium|salt|dietary|fibre|fiber|gluten|lactose|calcium|potassium|cholesterol|iron|of which)/.test(s)||/^[-–•]/.test(l))return 'x';
@@ -840,24 +842,28 @@ function lbParse(t){
   for(const l of L){const k=kind(l);if(k)cur=k;if(!cur||!seg[cur])continue;
     const body=k?l.replace(/^[^\d]*/,''):l;
     if(cur==='e'){for(const m of body.matchAll(/(\d[\d,]*(?:\.\d+)?)(?![\d.,]*\s*%)\s*(kj|kcal|cal)?/gi)){const v=parseFloat(m[1].replace(/,/g,''));const u=(m[2]||'').toLowerCase();seg.e.push({v,u:u==='kj'?'kj':(u?'kcal':(anyKJ?'kj':'kcal'))})}}
-    else for(const m of body.matchAll(/(\d+(?:\.\d+)?)(?![\d.]*\s*%)\s*(mg|g)?/gi)){if((m[2]||'').toLowerCase()==='mg')continue;seg[cur].push(parseFloat(m[1]))}}
+    else for(const m of body.matchAll(/(<\s*)?(\d+(?:\.\d+)?)(?![\d.]*\s*%)\s*(mg|g)?/gi)){if((m[3]||'').toLowerCase()==='mg')continue;const v=parseFloat(m[2]);seg[cur].push(m[1]?v/2:v)}}
   // energy: prefer kcal values if given, else kJ converted
-  let ev=seg.e.filter(x=>x.u==='kcal').map(x=>x.v);if(!ev.length)ev=seg.e.filter(x=>x.u==='kj').map(x=>x.v/4.184);if(!ev.length)return null;
-  const tl=t.toLowerCase(),is=tl.search(/per\s*serv/),ih=tl.search(/per\s*100\s*(g|ml)|100\s*(g|ml)/),hFirst=ih>=0&&(is<0||ih<is);
-  const sl=(t.match(/serving\s*size[^\n]*(?:\n[^\n]*)?/i)||[''])[0],sm=sl.match(/(\d+(?:\.\d+)?)\s*(g|ml)\b/i),sg=sm?parseFloat(sm[1]):0,slp=sl.split('\n'),it=srvItems(slp[0]+(slp[1]&&/^\s*[\d(]/.test(slp[1])&&!/per\s/i.test(slp[1])?' '+slp[1]:''));
+  const kj=seg.e.filter(x=>x.u==='kj').map(x=>x.v);let ev=seg.e.filter(x=>x.u==='kcal').map(x=>x.v);if(!ev.length)ev=kj.map(x=>x/4.184);if(!ev.length)return null;
+  // column order: "per serve" / "per 100 mL", even when the headings are split over lines ("PER PER / QUANTITY / SERVE 100mL")
+  const tl=t.toLowerCase();let is=tl.search(/per\s*serv/);if(is<0)is=tl.search(/\bserve\b/);
+  const hm=tl.match(/100\s*(g|ml)\b/),ih=hm?hm.index:-1,mu=hm&&hm[1]==='ml'?'ml':'g',hFirst=ih>=0&&(is<0||ih<is);
+  const sl=(t.match(/serving\s*size[^\n]*(?:\n[^\n]*)?/i)||[''])[0],sm=sl.match(/(\d+(?:\.\d+)?)\s*(g|ml)\b/i);let sg=sm?parseFloat(sm[1]):0,est=0;const slp=sl.split('\n'),it=srvItems(slp[0]+(slp[1]&&/^\s*[\d(]/.test(slp[1])&&!/per\s/i.test(slp[1])?' '+slp[1]:''));
   const two=ev.length>=2,pick=(a,i)=>a.length>i?a[i]:0;
   let per100=null,serv=null;
   if(two){const si=hFirst?1:0,hi=hFirst?0:1;
     serv={kcal:ev[si],c:pick(seg.c,si),f:pick(seg.f,si),p:pick(seg.p,si)};per100={kcal:ev[hi],c:pick(seg.c,hi),f:pick(seg.f,hi),p:pick(seg.p,hi)}}
   else{const v={kcal:ev[0],c:pick(seg.c,0),f:pick(seg.f,0),p:pick(seg.p,0)};if(ih>=0&&is<0)per100=v;else if(sg>0&&is>=0){serv=v}else per100=v}
+  // both columns but no serving size line: work the serving out from the energy (472 kJ vs 143 kJ per 100 mL -> about 330 mL)
+  if(two&&!sg&&per100&&serv){const a=kj.length>=2?kj:ev,si=hFirst?1:0,hi=hFirst?0:1;if(a[hi]>0){sg=Math.round(a[si]/a[hi]*100);est=1}}
   if(!per100&&serv&&sg>0)per100={kcal:serv.kcal*100/sg,c:serv.c*100/sg,f:serv.f*100/sg,p:serv.p*100/sg};
-  const sv=sg>0?Object.assign({g:sg},serv||{}):(per100?null:serv);if(sv&&it)sv.txt=it;
-  return{per100,serv:sv};
+  const sv=sg>0?Object.assign({g:sg},serv||{}):(per100?null:serv);if(sv&&it)sv.txt=it;if(sv&&est)sv.est=1;
+  return{per100,serv:sv,mu};
 }
 // Fill Quick add ('q') or New food ('f') from scanned or pasted nutrition (values per 100 g, plus an optional serving size)
 function fdFill(c,d,src,ch){
   const r1=x=>Math.round((+x||0)*10)/10,set=(id,x)=>{const e=$('#'+id);if(e)e.value=x};
-  const h=d.per100,sg=d.serv&&d.serv.g>0?d.serv.g:0;
+  const h=d.per100,sg=d.serv&&d.serv.g>0?d.serv.g:0,mu=d.mu==='ml'?'ml':'g',muL=mu==='ml'?'mL':'g',sgT=sg?(d.serv.est?'about ':'')+sg+' '+muL:'';
   // one serving's values: from the label, or worked out from per 100 g and the serving weight
   const sv=d.serv&&d.serv.kcal!=null?d.serv:(h&&sg?{kcal:h.kcal*sg/100,c:h.c*sg/100,f:h.f*sg/100,p:h.p*sg/100}:null);
   if(!ch){if(h&&sv){FL={c,st:'choose',d,src,txt:''};if(c==='q')R(true);else flShow(c);return}ch=h?'h':'s'}
@@ -866,17 +872,17 @@ function fdFill(c,d,src,ch){
     if(d.name&&!($('#fnm').value||'').trim())set('fnm',d.name);
     if(d.brand&&!($('#fbr').value||'').trim())set('fbr',d.brand);
     const v=ch==='h'?h:sv;
-    if(ch==='h'){set('fam',100);set('fun','g')}else if(im){set('fam',+im[1]);set('fun',im[2])}else if(it){set('fam',1);set('fun',it)}else{set('fam',1);set('fun','serving')}
+    if(ch==='h'){set('fam',100);set('fun',mu)}else if(im){set('fam',+im[1]);set('fun',im[2])}else if(it){set('fam',1);set('fun',it)}else{set('fam',1);set('fun','serving')}
     set('fk',Math.round(v.kcal));set('fc',r1(v.c));set('ff',r1(v.f));set('fp',r1(v.p));
     const ku=$('#fku');if(ku)ku.value='kcal';
-    FL={c,st:'done',txt:'Filled in from '+esc(src)+(ch==='h'?', per 100 g':', per serving'+(it?' ('+esc(it)+')':''))+'. Check and change anything before saving.'};flShow(c);return;
+    FL={c,st:'done',txt:'Filled in from '+esc(src)+(ch==='h'?', per 100 '+muL:', per serving'+(it?' ('+esc(it)+')':''))+'. Check and change anything before saving.'};flShow(c);return;
   }
   if(!afo)return;
   const nm=((afo.name||'').trim()&&src!=='Open Food Facts')?afo.name.trim():(d.name||afo.name||'');
   const r100=h||(sv&&sg?{kcal:sv.kcal*100/sg,c:sv.c*100/sg,f:sv.f*100/sg,p:sv.p*100/sg}:null);
-  const lk={L:1,nm,r100,rs:sv,sg,items:it||null,ni:im?+im[1]:0,iu:im?im[2]:'',u:ch==='h'?'g':'srv',g:ch==='h'?100:1};
+  const lk={L:1,nm,r100,rs:sv,sg,mu,items:it||null,ni:im?+im[1]:0,iu:im?im[2]:'',u:ch==='h'?'g':'srv',g:ch==='h'?100:1};
   afo.name=nm;afo.ku='kcal';afo.lk=lk;lkApply();
-  FL={c,st:'done',txt:'Filled in from '+esc(src)+(ch==='h'?' for 100 g':' for one serving'+(it?' ('+esc(it)+(sg?', '+sg+' g':'')+')':(sg?' ('+sg+' g)':'')))+'. Change the amount below and the numbers update. Check anything before adding.'};
+  FL={c,st:'done',txt:'Filled in from '+esc(src)+(ch==='h'?' for 100 '+muL:' for one serving'+(it?' ('+esc(it)+(sg?', '+sgT:'')+')':(sg?' ('+sgT+')':'')))+'. Change the amount below and the numbers update. Check anything before adding.'};
   R(true);
 }
 // back to the top of Add food (or of the New food popup) so the filled-in result is in view
