@@ -931,7 +931,7 @@ function fdFill(c,d,src,ch){
     if(d.brand&&!($('#fbr').value||'').trim())set('fbr',d.brand);
     const v=ch==='h'?h:sv;
     if(ch==='h'){set('fam',100);set('fun',mu)}else if(im){set('fam',+im[1]);set('fun',im[2])}else if(it){set('fam',1);set('fun',it)}else{set('fam',1);set('fun','serving')}
-    set('fwg',ch==='h'||!sg?'':sg);
+    set('fwg',ch==='h'||!sg?'':sg);fwgSync();
     set('fk',Math.round(v.kcal));set('fc',r1(v.c));set('ff',r1(v.f));set('fp',r1(v.p));
     const ku=$('#fku');if(ku)ku.value='kcal';
     FL={c,st:'done',txt:'Filled in from '+esc(src)+(ch==='h'?', per 100 '+muL:', per serving'+(it?' ('+esc(it)+')':''))+'. Check and change anything before saving.'};flShow(c);return;
@@ -967,7 +967,7 @@ function flFill(c,i,g,u){
   set(ids.k,kc);set(ids.c,v(r[2]));set(ids.f,v(r[3]));set(ids.p,v(r[4]));
   if(c==='f'){
     if(!($('#fnm').value||'').trim())set('fnm',r[0]);
-    if(u==='g'){set('fam',g);set('fun','g');set('fwg','')}else{set('fam',1);set('fun',u);set('fwg',g)}
+    if(u==='g'){set('fam',g);set('fun','g');set('fwg','')}else{set('fam',1);set('fun',u);set('fwg',g)}fwgSync();
     const ku=$('#fku');if(ku)ku.value='kcal';
   }else{
     const nm=$('#afn');let t=(nm&&nm.value||'').trim();
@@ -1117,7 +1117,7 @@ function openFood(id,preName){
   FL={c:'f',st:null};
   const f=id?(DI[id]||{}):{unit:'g',ref:100,name:preName||''};
   const n=(i,l,v)=>`<div style="flex:1;min-width:0"><div class="m" style="font-size:12px">${l}</div><input id="${i}" type="number" value="${esc(v==null?'':v)}"></div>`;
-  $('#md').innerHTML=`<div class="card" style="max-width:420px;width:100%;max-height:92%;overflow:auto"><b>${id?'Edit food':'New food'}</b><div class="m" style="margin-top:6px">Name</div><div style="display:flex;gap:8px;align-items:center"><input id="fnm" placeholder="e.g. Yoghurt" value="${esc(f.name||'')}" style="flex:1;min-width:0"><button class="b" style="margin:0;flex:none" data-a="flook" data-c="f">Look up</button></div><div style="display:flex;gap:8px;margin-top:6px"><button class="b" style="margin:0;flex:1" data-a="bcscan" data-c="f">Scan barcode</button><button class="b" style="margin:0;flex:1" data-a="lbpaste" data-c="f">Paste label</button></div><div id="flr"></div><div class="m">Manufacturer (optional)</div><input id="fbr" placeholder="e.g. Kalo" value="${esc(f.brand||'')}"><div class="m">The nutrition below is for</div><div style="display:flex;gap:8px"><input id="fam" type="number" value="${esc(f.ref||100)}" style="flex:1"><input id="fun" list="units" value="${esc(f.unit||'g')}" placeholder="g, ml, or e.g. egg" style="flex:1"><datalist id="units"><option>g</option><option>ml</option><option>egg</option><option>slice</option><option>item</option><option>scoop</option><option>serving</option></datalist></div><div style="display:flex;gap:8px;align-items:center;margin-top:6px"><span class="m" style="font-size:12px;white-space:nowrap">which weighs</span><input id="fwg" type="number" inputmode="decimal" placeholder="optional, e.g. 20" value="${esc(f.wg||'')}" style="flex:1;min-width:0;margin:0"><span class="m" style="font-size:12px">g</span></div><div class="m" style="font-size:11px;margin:2px 0 4px">Fill in the weight to also log it in grams. For bread, put e.g. 2 slices which weighs 76 g.</div><div style="display:flex;gap:8px;margin-top:6px"><div style="flex:1;min-width:0"><div class="m" style="font-size:12px">Calories</div><div style="display:flex;gap:4px"><input id="fk" type="number" value="${esc(f.kcal==null?'':f.kcal)}" style="flex:1;min-width:0"><select id="fku" style="width:74px;flex:none"><option>kcal</option><option>kJ</option></select></div></div>${n('fc','Carbs g',f.c)}</div><div style="display:flex;gap:8px;margin-top:6px">${n('ff','Fat g',f.f)}${n('fp','Protein g',f.p)}</div><div style="margin-top:10px"><button class="b p" data-a="fsv" data-id="${id||''}">Save</button><button class="b" data-a="tx">Cancel</button>${id?`<button class="b" data-a="fdel" data-id="${id}">Delete</button>`:''}</div></div>`;
+  $('#md').innerHTML=`<div class="card" style="max-width:420px;width:100%;max-height:92%;overflow:auto"><b>${id?'Edit food':'New food'}</b><div class="m" style="margin-top:6px">Name</div><div style="display:flex;gap:8px;align-items:center"><input id="fnm" placeholder="e.g. Yoghurt" value="${esc(f.name||'')}" style="flex:1;min-width:0"><button class="b" style="margin:0;flex:none" data-a="flook" data-c="f">Look up</button></div><div style="display:flex;gap:8px;margin-top:6px"><button class="b" style="margin:0;flex:1" data-a="bcscan" data-c="f">Scan barcode</button><button class="b" style="margin:0;flex:1" data-a="lbpaste" data-c="f">Paste label</button></div><div id="flr"></div><div class="m">Manufacturer (optional)</div><input id="fbr" placeholder="e.g. Kalo" value="${esc(f.brand||'')}"><div class="m">The nutrition below is for</div><div style="display:flex;gap:8px"><input id="fam" type="number" value="${esc(f.ref||100)}" style="flex:1"><input id="fun" list="units" value="${esc(f.unit||'g')}" placeholder="g, ml, or e.g. egg" style="flex:1"><datalist id="units"><option>g</option><option>ml</option><option>egg</option><option>slice</option><option>item</option><option>scoop</option><option>serving</option></datalist></div><div id="fwgr"${/^(g|ml)$/i.test(String(f.unit||'g').trim())?' style="display:none"':''}><div style="display:flex;gap:8px;align-items:center;margin-top:6px"><span class="m" style="font-size:12px;white-space:nowrap">which weighs</span><input id="fwg" type="number" inputmode="decimal" placeholder="optional, e.g. 20" value="${esc(f.wg||'')}" style="flex:1;min-width:0;margin:0"><span class="m" style="font-size:12px">g</span></div><div class="m" style="font-size:11px;margin:2px 0 4px">Fill in the weight to also log it in grams. For bread, put e.g. 2 slices which weighs 76 g.</div></div><div style="display:flex;gap:8px;margin-top:6px"><div style="flex:1;min-width:0"><div class="m" style="font-size:12px">Calories</div><div style="display:flex;gap:4px"><input id="fk" type="number" value="${esc(f.kcal==null?'':f.kcal)}" style="flex:1;min-width:0"><select id="fku" style="width:74px;flex:none"><option>kcal</option><option>kJ</option></select></div></div>${n('fc','Carbs g',f.c)}</div><div style="display:flex;gap:8px;margin-top:6px">${n('ff','Fat g',f.f)}${n('fp','Protein g',f.p)}</div><div style="margin-top:10px"><button class="b p" data-a="fsv" data-id="${id||''}">Save</button><button class="b" data-a="tx">Cancel</button>${id?`<button class="b" data-a="fdel" data-id="${id}">Delete</button>`:''}</div></div>`;
   $('#md').style.display='flex';
 }
 function dayVn(){
@@ -2099,6 +2099,8 @@ function afnQ(){
   const left=Math.min(bl+pl+tw,ni.clientWidth-sw-4);
   sp.style.left=left+'px';sp.style.display='flex';ni.style.paddingRight=(sw+14)+'px';
 }
+function fwgSync(){const u=$('#fun'),r=$('#fwgr');if(u&&r)r.style.display=/^(g|ml|grams?|mls?)$/i.test(u.value.trim())?'none':''}
+document.addEventListener('input',e=>{if(e.target.id==='fun')fwgSync()});
 let afT=0;
 document.addEventListener('input',e=>{if(e.target.id==='afn'){afnQ();clearTimeout(afT);afT=setTimeout(afLive,250)}});
 async function afLive(){
