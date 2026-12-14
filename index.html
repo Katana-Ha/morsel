@@ -678,7 +678,7 @@ function settingsCards(){
 function foodsList(){
   const q=(afo.q||'').toLowerCase();
   const fs=Object.entries(DI).filter(([i,e])=>e.k==='food'&&((e.name||'')+' '+(e.brand||'')).toLowerCase().includes(q)).map(([i,e])=>Object.assign({id:i},e)).sort((a,b)=>(a.name||'').localeCompare(b.name||''));
-  return fs.map(f=>`<div class="card rc${afo.fid===f.id?' pickd':''}" data-a="fpick" data-id="${f.id}"><b>${esc(f.name)}</b>${f.brand?`<span class="br">${esc(f.brand)}</span>`:''}<div class="m" style="font-size:12px">per ${esc(f.ref)} ${esc(f.unit)} · ${rn(f.kcal)} kcal</div><div class="m" style="font-size:12px">Carbs ${rn(f.c)} g · Fat ${rn(f.f)} g · Protein ${rn(f.p)} g</div></div>`).join('')||'<p class="m">No saved foods yet. Tap “New food” to add one.</p>';
+  return fs.map(f=>`<div class="card rc${afo.fid===f.id?' pickd':''}" style="padding:7px 12px;margin-bottom:4px" data-a="fpick" data-id="${f.id}"><div style="display:flex;gap:8px;align-items:baseline"><b style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(f.name)}${f.brand?` <span class="br">${esc(f.brand)}</span>`:''}</b><span class="m" style="font-size:12px;white-space:nowrap">per ${esc(f.ref)} ${esc(f.unit)} · ${rn(f.kcal)} kcal</span></div><div class="m" style="font-size:12px;margin:0">Carbs ${rn(f.c)} g · Fat ${rn(f.f)} g · Protein ${rn(f.p)} g</div></div>`).join('')||'<p class="m">No saved foods yet. Tap “New food” to add one.</p>';
 }
 function mealsList(){
   const ms=Object.entries(DI).filter(([i,e])=>e.k==='meal').map(([i,e])=>Object.assign({id:i},e)).sort((a,b)=>(a.name||'').localeCompare(b.name||''));
@@ -1197,7 +1197,7 @@ function addVn(){
     }
     h+=(sel||showQ?'':errp);
     const qe=!String(a.name||'').trim();h+=`<div id="afrest"${qe?'':' style="display:none"'}>`;
-      if(qe&&!sel&&!showQ&&rec.length)h+='<div class="m" style="margin:14px 0 4px">Recent</div>'+rec.map(e=>`<div class="card rc" data-a="afrec" data-id="${e.id}"><b>${esc(e.name)}</b><div class="m" style="font-size:12px">${rn(e.kcal)} kcal</div></div>`).join('');
+      if(qe&&!sel&&!showQ&&rec.length)h+='<div class="m" style="margin:14px 0 4px">Recent</div>'+rec.map(e=>`<div class="card rc" style="padding:7px 12px;margin-bottom:4px" data-a="afrec" data-id="${e.id}"><div style="display:flex;gap:8px;align-items:baseline"><b style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(e.name)}</b><span class="m" style="font-size:12px;white-space:nowrap">${e.qty?esc(e.qty)+' · ':''}${rn(e.kcal)} kcal</span></div><div class="m" style="font-size:12px;margin:0">Carbs ${rn(e.c)} g · Fat ${rn(e.f)} g · Protein ${rn(e.p)} g</div></div>`).join('');
     if(qe&&!sel&&!showQ){const fl=foodsList();if(fl)h+='<div class="m" style="margin:14px 0 4px">Your foods</div>'+fl}
     h+='</div>';
   }else if(a.mode==='recipe'){
