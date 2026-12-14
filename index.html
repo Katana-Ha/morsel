@@ -686,8 +686,9 @@ function mealsList(){
 }
 // Food lookup: USDA FoodData Central (public domain), built into foods.json as
 // [name, kcal, carbs, fat, protein, "portion|grams;..."] per 100 g.
+// dishes.json adds meals as eaten (restaurant pizza, burgers, curries...) from USDA FNDDS, marked with a 7th value 1.
 let FDB=null,flHits=[];
-const NZW={choc:'chocolate',chilli:'chili',chilly:'chili',chillies:'chili',chilis:'chili',chilies:'chili',chile:'chili',chiles:'chili',unsalted:'without salt',kumara:'sweet potato',kumaras:'sweet potato',courgette:'zucchini',courgettes:'zucchini',capsicum:'peppers sweet',capsicums:'peppers sweet',silverbeet:'chard',rockmelon:'cantaloupe',beetroot:'beets',rocket:'arugula',prawn:'shrimp',prawns:'shrimp',yoghurt:'yogurt',mince:'ground',coriander:'coriander leaves',aubergine:'eggplant',mandarin:'tangerines',mandarins:'tangerines',spring:'scallions',scallion:'scallions',porridge:'oats',kiwi:'kiwifruit',bok:'pak-choi',choy:'',pakchoy:'pak-choi',snow:'edible-podded',swede:'rutabagas',lollies:'candies',chips:'potato chips',tinned:'canned',wholemeal:'whole-wheat',icing:'powdered',caster:'granulated'};
+const NZW={kebab:'gyro',kebabs:'gyro',choc:'chocolate',chilli:'chili',chilly:'chili',chillies:'chili',chilis:'chili',chilies:'chili',chile:'chili',chiles:'chili',unsalted:'without salt',kumara:'sweet potato',kumaras:'sweet potato',courgette:'zucchini',courgettes:'zucchini',capsicum:'peppers sweet',capsicums:'peppers sweet',silverbeet:'chard',rockmelon:'cantaloupe',beetroot:'beets',rocket:'arugula',prawn:'shrimp',prawns:'shrimp',yoghurt:'yogurt',mince:'ground',coriander:'coriander leaves',aubergine:'eggplant',mandarin:'tangerines',mandarins:'tangerines',spring:'scallions',scallion:'scallions',porridge:'oats',kiwi:'kiwifruit',bok:'pak-choi',choy:'',pakchoy:'pak-choi',snow:'edible-podded',swede:'rutabagas',lollies:'candies',chips:'potato chips',tinned:'canned',wholemeal:'whole-wheat',icing:'powdered',caster:'granulated'};
 const stem=w=>w.replace(/(ies)$/,'y').replace(/(oes|ches|shes|sses)$/,m=>m.slice(0,-2)).replace(/s$/,'');
 // Usual pick for common pantry words (key = the search words; value = exact USDA name).
 const PREF0={'flour|plain flour|all purpose flour|white flour':'Wheat flour, white, all-purpose, enriched, bleached','self raising flour|self rising flour':'Wheat flour, white, all-purpose, self-rising, enriched',
@@ -710,24 +711,38 @@ function prefIdx(t){
 }
 // hot peppers that recipes call chillies but USDA names by variety
 const HOTP=['Peppers, jalapeno, raw','Peppers, serrano, raw','Peppers, hungarian, raw','Peppers, ancho, dried','Peppers, pasilla, dried','Peppers, jalapeno, canned, solids and liquids','Peppers, hot pickled, canned'];
-async function foodDB(){if(!FDB){const r=await fetch('foods.json');if(!r.ok)throw new Error('load');FDB=await r.json()}return FDB}
-function foodSearch(q){
-  const t=fTerms(q);
+async function foodDB(){if(!FDB){const [r,d]=await Promise.all([fetch('foods.json'),fetch('dishes.json').catch(()=>null)]);if(!r.ok)throw new Error('load');
+  const f=await r.json();let ds=[];try{if(d&&d.ok)ds=await d.json()}catch(e){}FDB=f.concat(ds)}return FDB}
+// NZ takeaway names that USDA calls something else: shown first
+const DPH={'fish and chips|fish n chips|fish chips':['Fish, any type, fried','Potato, french fries, restaurant'],'hot chips|chips takeaway':['Potato, french fries, restaurant','Potato, french fries, fast food'],
+  'butter chicken|chicken tikka masala|tikka masala':['Chicken curry','Chicken curry with rice'],'flat white':['Coffee, Latte','Coffee, Latte, nonfat']};
+let DPX=null;
+function foodSearch(q,noDish,each){
+  if(!noDish&&!each){if(!DPX){DPX={};const ix={};FDB.forEach((r,i)=>{ix[r[0]]=i});Object.entries(DPH).forEach(([ks,ns])=>{const is=ns.map(n=>ix[n]).filter(i=>i!=null);ks.split('|').forEach(k=>{DPX[k]=is})})}
+    const k=String(q||'').toLowerCase().replace(/&|\bn\b/g,' and ').replace(/[^a-z ]/g,' ').replace(/\band\b/g,' ').replace(/\s+/g,' ').trim();
+    const hit=DPX[k]||DPX[k.replace(/ /g,' and ')];if(hit&&hit.length){const rest=foodSearch(q,noDish,1).filter(i=>!hit.includes(i));return hit.concat(rest).slice(0,30)}}
+  const t=fTerms(q).filter(w=>!/^(and|with|of|the|on|in)$/.test(w));
   if(!t.length)return [];
   const pi=prefIdx(t);
   const out=[];
   FDB.forEach((r,i)=>{
+    if(noDish&&r[6])return;
     const ws=r[0].toLowerCase().split(/[^a-z-]+/).filter(Boolean).map(stem);
     if(!t.every(x=>ws.some(w=>w.startsWith(x))))return;
     let sc=0;if(ws[0].startsWith(t[0]))sc+=10;if(ws[0]===t[0])sc+=5;if(ws.includes('raw'))sc+=4;
     if(/with salt|salted/i.test(r[0]))sc-=3;if(/babyfood|infant/i.test(r[0]))sc-=8;if(ws.some(w=>/^(leave|leaf|seed|flour|juice)$/.test(w))&&!t.some(x=>/^(leav|leaf|seed|flour|juic)/.test(x)))sc-=6;sc-=r[0].length/25;
+    if(r[6]){if(/restaurant|fast food/i.test(r[0]))sc+=2;if(/school lunch/i.test(r[0]))sc-=4;if(/from frozen/i.test(r[0]))sc-=1;if(t.length<2)sc-=2}
     out.push([sc,i]);
   });
   let res=out.sort((a,b)=>b[0]-a[0]).map(x=>x[1]);
   if(pi!=null)res=[pi].concat(res.filter(x=>x!==pi));
   if(t.includes('chili')&&t.every(w=>/^(chili|red|green|hot|pepper)$/.test(w))){const hp=HOTP.map(n=>FDB.findIndex(r=>r[0]===n)).filter(i=>i>=0&&!res.includes(i)),pp=res.filter(i=>/^Peppers/.test(FDB[i][0]));res=pp.concat(hp,res.filter(i=>!pp.includes(i)))}
+  // nothing has every word (e.g. "fish and chips"): show the best for each word in turn
+  if(!res.length&&t.length>1&&!each){const ls=t.map(w=>foodSearch(w,noDish,1).slice(0,8));for(let k=0;k<8;k++)ls.forEach(l=>{if(l[k]!=null&&!res.includes(l[k]))res.push(l[k])})}
   return res.slice(0,30);
 }
+// a dish's usual serving: " · usual serving 182 g, 513 kcal"
+const flUsual=r=>{if(!r[6])return '';const m=String(r[5]||'').match(/(?:^|;)1 usual serving\|([\d.]+)/);return m?`<br>Usual serving ${rn(+m[1])} g · ${Math.round(r[1]*m[1]/100)} kcal`:''};
 const flMac=r=>`${r[1]} kcal · Carbs ${r[2]} g · Fat ${r[3]} g · Protein ${r[4]} g`;
 // Lookup panel state. c: 'f' = New food dialog, 'q' = Quick add. st: 'hits' | 'pick' | 'done' | 'msg'.
 let FL={c:null,st:null,q:'',i:null,txt:''};
@@ -739,7 +754,7 @@ function flBox(c){
   if(FL.st==='choose'){const d=FL.d,sg=d.serv&&d.serv.g,it=d.serv&&d.serv.txt,muL=d.mu==='ml'?'mL':'g',sgT=sg?(d.serv.est?'about ':'')+sg+' '+muL:'';
     return `<div class="card" style="margin:8px 0;padding:10px"><div style="display:flex;align-items:center;justify-content:space-between;height:20px"><b style="font-size:14px">Use the nutrition for</b><button class="pl sm" style="margin:-6px 0;${FL.pick?'':'opacity:.35'}" data-a="fdok" data-c="${c}" aria-label="Use this">${CHKI}</button></div><div style="display:flex;gap:8px;margin-top:8px"><button class="b${FL.pick==='s'?' p':''}" style="margin:0;flex:1" data-a="fdch" data-c="${c}" data-id="s">One serving${it||sg?`<br><span style="font-size:12px;font-weight:400">${esc(it||'')}${it&&sg?' · ':''}${sgT}</span>`:''}</button><button class="b${FL.pick==='h'?' p':''}" style="margin:0;flex:1" data-a="fdch" data-c="${c}" data-id="h">100 ${muL}</button></div></div>`}
   if(FL.st==='paste')return `<div class="card" style="margin:8px 0;padding:10px"><b style="font-size:14px">Paste the nutrition label</b><p class="m" style="font-size:12px">Take a photo of the nutrition panel, then copy its text with Live Text and paste it here.</p>${ltPhoto(c)}<textarea id="lbt${c}" placeholder="e.g. Energy 1520kJ 380kJ…" style="min-height:110px"></textarea>${FL.txt?`<p class="m" style="font-size:12px;color:#b91c1c">${FL.txt}</p>`:''}<div style="display:flex;gap:8px"><button class="b p" style="margin:0" data-a="lbread" data-c="${c}">Read label</button><button class="b" style="margin:0" data-a="lbx" data-c="${c}">Cancel</button></div></div>`;
-  if(FL.st==='hits')return flHits.length?`<div class="m" style="font-size:12px;margin:6px 0 2px">Tap a match (values per 100 g, from USDA):</div><div style="max-height:240px;overflow:auto;border:1px solid var(--bd);border-radius:10px">${flHits.map(i=>{const r=FDB[i];return `<div data-a="flpick" data-c="${c}" data-id="${i}" style="padding:8px 10px;border-bottom:1px solid var(--bd);cursor:pointer"><div style="font-size:14px">${esc(r[0])}</div><div class="m" style="font-size:12px;margin:0">${flMac(r)}</div></div>`}).join('')}</div>`:`<p class="m">No matches for “${esc(FL.q)}”. Try a simpler word, like “carrot” rather than “baby carrots”.</p>`;
+  if(FL.st==='hits')return flHits.length?`<div class="m" style="font-size:12px;margin:6px 0 2px">Tap a match (values per 100 g, from USDA; meals are US averages, so treat them as a good guess):</div><div style="max-height:240px;overflow:auto;border:1px solid var(--bd);border-radius:10px">${flHits.map(i=>{const r=FDB[i];return `<div data-a="flpick" data-c="${c}" data-id="${i}" style="padding:8px 10px;border-bottom:1px solid var(--bd);cursor:pointer"><div style="font-size:14px">${esc(r[0])}</div><div class="m" style="font-size:12px;margin:0">${flMac(r)}${flUsual(r)}</div></div>`}).join('')}</div>`:`<p class="m">No matches for “${esc(FL.q)}”. Try a simpler word, like “carrot” rather than “baby carrots”.</p>`;
   const i=FL.i,r=FDB[i],ps=(r[5]||'').split(';').filter(Boolean).map(x=>x.split('|'));
   const btn=(g,u,l)=>`<button class="b" style="margin:0" data-a="flfill" data-c="${c}" data-id="${i}" data-g="${esc(g)}" data-u="${esc(u)}">${esc(l)}</button>`;
   return `<div class="card" style="margin:8px 0;padding:10px"><b style="font-size:14px">${esc(r[0])}</b><div class="m" style="font-size:12px">${flMac(r)} per 100 g</div><div class="m" style="font-size:12px;margin-top:6px">${c==='q'?'How much did you have?':'Fill in the nutrition for:'}</div><div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:4px">${btn(100,'g','100 g')}${ps.map(([d,g])=>btn(g,flUnit(d,r[0]),d+' ('+g+' g)')).join('')}</div><div style="display:flex;gap:6px;align-items:center;margin-top:8px"><input id="flg${c}" type="number" inputmode="decimal" placeholder="Or grams, e.g. 150" style="flex:1;min-width:0;margin:0"><button class="b" style="margin:0" data-a="flgram" data-c="${c}" data-id="${i}">Use (g)</button></div><button class="b" style="margin:8px 0 0" data-a="flook" data-c="${c}">← Other matches</button></div>`;
@@ -941,8 +956,8 @@ function myMatches(n){
 function usdaMatches(n){
   if(!FDB)return [];
   const iw=ncClean(n);if(!iw.length)return [];
-  let h=foodSearch(iw.join(' '));
-  for(let k=iw.length-1;!h.length&&k>=0;k--)h=foodSearch(iw[k]);
+  let h=foodSearch(iw.join(' '),1);
+  for(let k=iw.length-1;!h.length&&k>=0;k--)h=foodSearch(iw[k],1);
   return h.slice(0,6);
 }
 function ncPortions(r){return (r[5]||'').split(';').filter(Boolean).map(x=>{const [d,g]=x.split('|'),m=d.match(/^([\d.]+)\s*(.*)$/);return {a:m?+m[1]:1,d:m?m[2]:d,g:+g}})}
