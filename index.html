@@ -676,7 +676,9 @@ function settingsCards(){
   return start+tg;
 }
 // a saved food's reference amount, e.g. "1 serving (20 g)"
-const fItems=f=>{if(/^(g|ml)$/i.test(String(f.unit||'').trim()))return null;const m=String(f.srv||'').trim().match(/^(\d+(?:\.\d+)?)\s+(.+)$/);return m&&+m[1]>0?{n:+m[1],u:m[2]}:null};
+const fItems=f=>{if(/^(g|ml)$/i.test(String(f.unit||'').trim()))return null;const m=String(f.srv||'').trim().match(/^(\d+(?:\.\d+)?)\s+(.+)$/);if(!m||!(+m[1]>0))return null;
+  // "1 serving" or "serving(s)" only repeats the unit, so it says nothing about what a serving is
+  if(/^servings?$/i.test(m[2].trim())||stem(lkOne(m[2]).toLowerCase().trim())===stem(lkOne(String(f.unit||'')).toLowerCase().trim()))return null;return {n:+m[1],u:m[2]}};
 const fRef=f=>{const x=[fItems(f)?f.srv:'',+f.wg>0?f.wg+' g':''].filter(Boolean);return `${f.ref} ${f.unit}${x.length?' ('+x.join(', ')+')':''}`};
 // grams option: nutrition is for f.ref units weighing f.wg g
 const fHasG=f=>+f.wg>0&&!/^(g|ml)$/i.test(String(f.unit||'').trim());
