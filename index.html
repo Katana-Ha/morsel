@@ -687,6 +687,8 @@ function mealsList(){
 // Food lookup: USDA FoodData Central (public domain), built into foods.json as
 // [name, kcal, carbs, fat, protein, "portion|grams;..."] per 100 g.
 // dishes.json adds meals as eaten (restaurant pizza, burgers, curries...) from USDA FNDDS, marked with a 7th value 1.
+// nzfoods.json adds the New Zealand Food Composition Database (FOODfiles 2024), marked 2, with other names as an 8th value;
+// its values are kept exactly as published, and the source and terms are shown wherever they are used.
 let FDB=null,flHits=[];
 const NZW={kebab:'gyro',kebabs:'gyro',choc:'chocolate',chilli:'chili',chilly:'chili',chillies:'chili',chilis:'chili',chilies:'chili',chile:'chili',chiles:'chili',unsalted:'without salt',kumara:'sweet potato',kumaras:'sweet potato',courgette:'zucchini',courgettes:'zucchini',capsicum:'peppers sweet',capsicums:'peppers sweet',silverbeet:'chard',rockmelon:'cantaloupe',beetroot:'beets',rocket:'arugula',prawn:'shrimp',prawns:'shrimp',yoghurt:'yogurt',mince:'ground',coriander:'coriander leaves',aubergine:'eggplant',mandarin:'tangerines',mandarins:'tangerines',spring:'scallions',scallion:'scallions',porridge:'oats',kiwi:'kiwifruit',bok:'pak-choi',choy:'',pakchoy:'pak-choi',snow:'edible-podded',swede:'rutabagas',lollies:'candies',chips:'potato chips',tinned:'canned',wholemeal:'whole-wheat',icing:'powdered',caster:'granulated'};
 const stem=w=>w.replace(/(ies)$/,'y').replace(/(oes|ches|shes|sses)$/,m=>m.slice(0,-2)).replace(/s$/,'');
@@ -701,23 +703,38 @@ const PREF0={'flour|plain flour|all purpose flour|white flour':'Wheat flour, whi
 'potato':'Potatoes, flesh and skin, raw','soy sauce':'Soy sauce made from soy and wheat (shoyu)','lemon juice':'Lemon juice, raw','chicken stock':'Soup, stock, chicken, home-prepared','beef stock':'Soup, stock, beef, home-prepared',
 'coconut milk':'Nuts, coconut milk, canned (liquid expressed from grated meat and water)','vanilla|vanilla extract|vanilla essence':'Vanilla extract','cinnamon':'Spices, cinnamon, ground','peanut butter':'Peanut butter, smooth style, with salt',
 'sour cream':'Cream, sour, cultured','chili|red chili|chili pepper|red chili pepper|hot chili':'Peppers, hot chili, red, raw','green chili|green chili pepper':'Peppers, hot chili, green, raw','chili powder':'Spices, chili powder','chili flake|dried chili|dried chili flake|red pepper flake|chili pepper flake|cayenne|cayenne pepper':'Spices, pepper, red or cayenne','chili sauce|hot chili sauce|sweet chili sauce':'Sauce, peppers, hot, chili, mature red, canned','chocolate chip|dark chocolate chip|semisweet chocolate chip':'Candies, semisweet chocolate','milk chocolate|milk chocolate chip':'Candies, milk chocolate','chocolate|dark chocolate':'Chocolate, dark, 60-69% cacao solids','pasta|spaghetti':'Pasta, dry, enriched','canned tomatoes|canned tomato':'Tomatoes, red, ripe, canned, packed in tomato juice'};
+const PREFNZ={'milk':'Milk, cow, standard, fluid, fresh','egg|eggs':'Egg, chicken, whole, raw, fresh','flour|plain flour|white flour|all purpose flour':'Flour, wheat, white, standard',
+  'self raising flour':'Flour, wheat, white, self-raising','high grade flour|bread flour':'Flour, wheat, white, high grade','sugar|white sugar':'Sugar, white','chicken breast':'Chicken, breast, lean, fresh, raw',
+  'onion|brown onion':'Onion, brown, flesh, fresh, raw','garlic':'Garlic, raw, peeled','olive oil':'Oil, olive','honey':'Honey, multifloral','oats|rolled oats':'Oats, rolled, raw, New Zealand',
+  'mince|beef mince':'Beef, mince, premium, raw','cheese|cheddar|tasty cheese|cheddar cheese':'Cheese, Cheddar Mild','potato':'Potato, flesh, raw','rice|white rice':'Rice, white, regular, assorted grains, raw, dry',
+  'kumara':"Kumara, Orange, flesh, raw",'butter':'Butter, salted'};
 let PREF=null;
 // search words: lower case, NZ words swapped for USDA ones, plurals trimmed
 const fTerms=q=>String(q||'').toLowerCase().replace(/[^a-z\s-]/g,' ').split(/\s+/).filter(Boolean).map(w=>NZW[w]!=null?NZW[w]:w).join(' ').split(/\s+/).filter(Boolean).map(stem).filter(w=>w.length>1);
 const tKey=t=>t.slice().sort().join(' ');
 function prefIdx(t){
-  if(!PREF){PREF={};const ix={};FDB.forEach((r,i)=>{ix[r[0]]=i});Object.entries(PREF0).forEach(([ks,n])=>{if(ix[n]==null)return;ks.split('|').forEach(k=>{PREF[tKey(fTerms(k))]=ix[n]})})}
+  if(!PREF){PREF={};const ix={};FDB.forEach((r,i)=>{ix[r[0]]=i});[PREF0,PREFNZ].forEach(P=>Object.entries(P).forEach(([ks,n])=>{if(ix[n]==null)return;ks.split('|').forEach(k=>{PREF[tKey(fTerms(k))]=ix[n]})}))}
   return PREF[tKey(t)];
 }
 // hot peppers that recipes call chillies but USDA names by variety
 const HOTP=['Peppers, jalapeno, raw','Peppers, serrano, raw','Peppers, hungarian, raw','Peppers, ancho, dried','Peppers, pasilla, dried','Peppers, jalapeno, canned, solids and liquids','Peppers, hot pickled, canned'];
-async function foodDB(){if(!FDB){const [r,d]=await Promise.all([fetch('foods.json'),fetch('dishes.json').catch(()=>null)]);if(!r.ok)throw new Error('load');
-  const f=await r.json();let ds=[];try{if(d&&d.ok)ds=await d.json()}catch(e){}FDB=f.concat(ds)}return FDB}
+async function foodDB(){if(!FDB){const [r,d,z]=await Promise.all([fetch('foods.json'),fetch('dishes.json').catch(()=>null),fetch('nzfoods.json').catch(()=>null)]);if(!r.ok)throw new Error('load');
+  const f=await r.json(),j=async x=>{try{if(x&&x.ok)return await x.json()}catch(e){}return []};FDB=f.concat(await j(d),await j(z))}return FDB}
+const isNZ=r=>r&&r[6]===2;
+const NZSRC='NZ Food Composition Database (FOODfiles 2024), © The New Zealand Institute for Bioeconomy Science Limited and the Ministry of Health';
+const nzCredit=()=>`<div class="m" style="font-size:11px;margin:6px 0 0">NZ values from the ${NZSRC}, used under their <a href="https://www.foodcomposition.co.nz/terms" target="_blank" rel="noopener">terms of use</a>.</div>`;
 // NZ takeaway names that USDA calls something else: shown first
-const DPH={'fish and chips|fish n chips|fish chips':['Fish, any type, fried','Potato, french fries, restaurant'],'hot chips|chips takeaway':['Potato, french fries, restaurant','Potato, french fries, fast food'],
-  'butter chicken|chicken tikka masala|tikka masala':['Chicken curry','Chicken curry with rice'],'flat white':['Coffee, Latte','Coffee, Latte, nonfat']};
+const DPH={'fish and chips|fish n chips|fish chips':['Fish, battered, deep-fried, Independent Shops','Fries, potato, Independent Shop All','Fish, any type, fried','Potato, french fries, restaurant'],
+  'hot chips|chips takeaway|takeaway chips':['Fries, potato, Independent Shop All','Fries, potato, straight cut, Independent Shops','Potato, french fries, restaurant'],
+  'butter chicken|chicken tikka masala|tikka masala':['Curry, butter chicken, Indian, takeaway','Chicken curry','Chicken curry with rice'],
+  'lemon paeroa':['Soft drink, carbonated, lemon flavour, sugar-sweetened','Soft drink, lemon flavour, reduced sugar']};
 let DPX=null;
+let FWS=null;
+function rowWords(i){if(!FWS)FWS=[];let w=FWS[i];if(w)return w;const r=FDB[i];
+  const sw=x=>x.toLowerCase().split(/[^a-z-]+/).filter(Boolean).flatMap(v=>NZW[v]!=null?NZW[v].split(' '):[v]).filter(Boolean).map(stem);
+  w=sw(r[0]);const n=w.length;if(r[7])w=w.concat(sw(r[7]));w.n=n;return FWS[i]=w}
 function foodSearch(q,noDish,each){
+  q=String(q||'').replace(/\bl\s*&\s*p\b/ig,'lemon paeroa');
   if(!noDish&&!each){if(!DPX){DPX={};const ix={};FDB.forEach((r,i)=>{ix[r[0]]=i});Object.entries(DPH).forEach(([ks,ns])=>{const is=ns.map(n=>ix[n]).filter(i=>i!=null);ks.split('|').forEach(k=>{DPX[k]=is})})}
     const k=String(q||'').toLowerCase().replace(/&|\bn\b/g,' and ').replace(/[^a-z ]/g,' ').replace(/\band\b/g,' ').replace(/\s+/g,' ').trim();
     const hit=DPX[k]||DPX[k.replace(/ /g,' and ')];if(hit&&hit.length){const rest=foodSearch(q,noDish,1).filter(i=>!hit.includes(i));return hit.concat(rest).slice(0,30)}}
@@ -726,12 +743,14 @@ function foodSearch(q,noDish,each){
   const pi=prefIdx(t);
   const out=[];
   FDB.forEach((r,i)=>{
-    if(noDish&&r[6])return;
-    const ws=r[0].toLowerCase().split(/[^a-z-]+/).filter(Boolean).map(stem);
+    if(noDish&&r[6]===1)return;
+    const ws=rowWords(i);
     if(!t.every(x=>ws.some(w=>w.startsWith(x))))return;
     let sc=0;if(ws[0].startsWith(t[0]))sc+=10;if(ws[0]===t[0])sc+=5;if(ws.includes('raw'))sc+=4;
     if(/with salt|salted/i.test(r[0]))sc-=3;if(/babyfood|infant/i.test(r[0]))sc-=8;if(ws.some(w=>/^(leave|leaf|seed|flour|juice)$/.test(w))&&!t.some(x=>/^(leav|leaf|seed|flour|juic)/.test(x)))sc-=6;sc-=r[0].length/25;
-    if(r[6]){if(/restaurant|fast food/i.test(r[0]))sc+=2;if(/school lunch/i.test(r[0]))sc-=4;if(/from frozen/i.test(r[0]))sc-=1;if(t.length<2)sc-=2}
+    if(isNZ(r))sc+=3;
+    if(ws.n<ws.length&&!t.every(x=>ws.slice(0,ws.n).some(w=>w.startsWith(x))))sc-=4;
+    if(r[6]===1){if(/restaurant|fast food/i.test(r[0]))sc+=2;if(/school lunch/i.test(r[0]))sc-=4;if(/from frozen/i.test(r[0]))sc-=1;if(t.length<2)sc-=2}
     out.push([sc,i]);
   });
   let res=out.sort((a,b)=>b[0]-a[0]).map(x=>x[1]);
@@ -742,7 +761,7 @@ function foodSearch(q,noDish,each){
   return res.slice(0,30);
 }
 // a dish's usual serving: " · usual serving 182 g, 513 kcal"
-const flUsual=r=>{if(!r[6])return '';const m=String(r[5]||'').match(/(?:^|;)1 usual serving\|([\d.]+)/);return m?`<br>Usual serving ${rn(+m[1])} g · ${Math.round(r[1]*m[1]/100)} kcal`:''};
+const flUsual=r=>{if(r[6]!==1)return '';const m=String(r[5]||'').match(/(?:^|;)1 usual serving\|([\d.]+)/);return m?`<br>Usual serving ${rn(+m[1])} g · ${Math.round(r[1]*m[1]/100)} kcal`:''};
 const flMac=r=>`${r[1]} kcal · Carbs ${r[2]} g · Fat ${r[3]} g · Protein ${r[4]} g`;
 // Lookup panel state. c: 'f' = New food dialog, 'q' = Quick add. st: 'hits' | 'pick' | 'done' | 'msg'.
 let FL={c:null,st:null,q:'',i:null,txt:''};
@@ -754,10 +773,10 @@ function flBox(c){
   if(FL.st==='choose'){const d=FL.d,sg=d.serv&&d.serv.g,it=d.serv&&d.serv.txt,muL=d.mu==='ml'?'mL':'g',sgT=sg?(d.serv.est?'about ':'')+sg+' '+muL:'';
     return `<div class="card" style="margin:8px 0;padding:10px"><div style="display:flex;align-items:center;justify-content:space-between;height:20px"><b style="font-size:14px">Use the nutrition for</b><button class="pl sm" style="margin:-6px 0;${FL.pick?'':'opacity:.35'}" data-a="fdok" data-c="${c}" aria-label="Use this">${CHKI}</button></div><div style="display:flex;gap:8px;margin-top:8px"><button class="b${FL.pick==='s'?' p':''}" style="margin:0;flex:1" data-a="fdch" data-c="${c}" data-id="s">One serving${it||sg?`<br><span style="font-size:12px;font-weight:400">${esc(it||'')}${it&&sg?' · ':''}${sgT}</span>`:''}</button><button class="b${FL.pick==='h'?' p':''}" style="margin:0;flex:1" data-a="fdch" data-c="${c}" data-id="h">100 ${muL}</button></div></div>`}
   if(FL.st==='paste')return `<div class="card" style="margin:8px 0;padding:10px"><b style="font-size:14px">Paste the nutrition label</b><p class="m" style="font-size:12px">Take a photo of the nutrition panel, then copy its text with Live Text and paste it here.</p>${ltPhoto(c)}<textarea id="lbt${c}" placeholder="e.g. Energy 1520kJ 380kJ…" style="min-height:110px"></textarea>${FL.txt?`<p class="m" style="font-size:12px;color:#b91c1c">${FL.txt}</p>`:''}<div style="display:flex;gap:8px"><button class="b p" style="margin:0" data-a="lbread" data-c="${c}">Read label</button><button class="b" style="margin:0" data-a="lbx" data-c="${c}">Cancel</button></div></div>`;
-  if(FL.st==='hits')return flHits.length?`<div class="m" style="font-size:12px;margin:6px 0 2px">Tap a match (values per 100 g, from USDA; meals are US averages, so treat them as a good guess):</div><div style="max-height:240px;overflow:auto;border:1px solid var(--bd);border-radius:10px">${flHits.map(i=>{const r=FDB[i];return `<div data-a="flpick" data-c="${c}" data-id="${i}" style="padding:8px 10px;border-bottom:1px solid var(--bd);cursor:pointer"><div style="font-size:14px">${esc(r[0])}</div><div class="m" style="font-size:12px;margin:0">${flMac(r)}${flUsual(r)}</div></div>`}).join('')}</div>`:`<p class="m">No matches for “${esc(FL.q)}”. Try a simpler word, like “carrot” rather than “baby carrots”.</p>`;
+  if(FL.st==='hits')return flHits.length?`<div class="m" style="font-size:12px;margin:6px 0 2px">Tap a match (values per 100 g; NZ ones first, then USDA, whose meals are US averages, so treat them as a good guess):</div><div style="max-height:240px;overflow:auto;border:1px solid var(--bd);border-radius:10px">${flHits.map(i=>{const r=FDB[i];return `<div data-a="flpick" data-c="${c}" data-id="${i}" style="padding:8px 10px;border-bottom:1px solid var(--bd);cursor:pointer"><div style="font-size:14px">${isNZ(r)?'<span class="br" style="font-weight:600">NZ</span> ':''}${esc(r[0])}</div><div class="m" style="font-size:12px;margin:0">${flMac(r)}${flUsual(r)}</div></div>`}).join('')}</div>${flHits.some(i=>isNZ(FDB[i]))?nzCredit():''}`:`<p class="m">No matches for “${esc(FL.q)}”. Try a simpler word, like “carrot” rather than “baby carrots”.</p>`;
   const i=FL.i,r=FDB[i],ps=(r[5]||'').split(';').filter(Boolean).map(x=>x.split('|'));
   const btn=(g,u,l)=>`<button class="b" style="margin:0" data-a="flfill" data-c="${c}" data-id="${i}" data-g="${esc(g)}" data-u="${esc(u)}">${esc(l)}</button>`;
-  return `<div class="card" style="margin:8px 0;padding:10px"><b style="font-size:14px">${esc(r[0])}</b><div class="m" style="font-size:12px">${flMac(r)} per 100 g</div><div class="m" style="font-size:12px;margin-top:6px">${c==='q'?'How much did you have?':'Fill in the nutrition for:'}</div><div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:4px">${btn(100,'g','100 g')}${ps.map(([d,g])=>btn(g,flUnit(d,r[0]),d+' ('+g+' g)')).join('')}</div><div style="display:flex;gap:6px;align-items:center;margin-top:8px"><input id="flg${c}" type="number" inputmode="decimal" placeholder="Or grams, e.g. 150" style="flex:1;min-width:0;margin:0"><button class="b" style="margin:0" data-a="flgram" data-c="${c}" data-id="${i}">Use (g)</button></div><button class="b" style="margin:8px 0 0" data-a="flook" data-c="${c}">← Other matches</button></div>`;
+  return `<div class="card" style="margin:8px 0;padding:10px"><b style="font-size:14px">${esc(r[0])}</b><div class="m" style="font-size:12px">${flMac(r)} per 100 g</div><div class="m" style="font-size:12px;margin-top:6px">${c==='q'?'How much did you have?':'Fill in the nutrition for:'}</div><div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:4px">${btn(100,'g','100 g')}${ps.map(([d,g])=>btn(g,flUnit(d,r[0]),d+' ('+g+' g)')).join('')}</div><div style="display:flex;gap:6px;align-items:center;margin-top:8px"><input id="flg${c}" type="number" inputmode="decimal" placeholder="Or grams, e.g. 150" style="flex:1;min-width:0;margin:0"><button class="b" style="margin:0" data-a="flgram" data-c="${c}" data-id="${i}">Use (g)</button></div><button class="b" style="margin:8px 0 0" data-a="flook" data-c="${c}">← Other matches</button>${isNZ(r)?nzCredit():''}</div>`;
 }
 // ---- Barcode scanning (camera + ZXing) and Open Food Facts lookup ----
 let BCS=null;
@@ -932,7 +951,7 @@ function flFill(c,i,g,u){
     const base=/\d/.test(t)?null:t;set('afn',t);
     if(afo){Object.assign(afo,{name:t,kcal:kc,c:v(r[2]),f:v(r[3]),p:v(r[4]),lk:{i:+i,g,nm:base,q:per}})}
   }
-  FL.st='done';FL.txt=`Filled in from USDA “${esc(r[0])}” for ${esc(per)}. Check and change anything before ${c==='q'?'adding':'saving'}.`;if(c==='q'&&afo)R(true);else flShow(c);
+  FL.st='done';FL.txt=`Filled in from ${isNZ(r)?'the NZ Food Composition Database':'USDA'} “${esc(r[0])}” for ${esc(per)}. Check and change anything before ${c==='q'?'adding':'saving'}.`;if(c==='q'&&afo)R(true);else flShow(c);
 }
 
 // ---- Recipe nutrition calculator ----
@@ -1034,7 +1053,8 @@ function ncV(){
   return `<button class="b" data-a="ncback">← Back to recipe</button><h2 style="margin:12px 0 4px">Calculate nutrition</h2><p class="m">Each ingredient is matched to your saved foods first, then the lookup list. Check the food and amount for each one.${nc.off?' The lookup list couldn’t be loaded, so only your saved foods are used.':''}</p>`+
     (nc.rows.length?rows:'<p class="m">Add some ingredients to the recipe first.</p>')+
     `<div class="card" style="margin-top:14px"><div style="display:flex;gap:8px;align-items:center;margin-bottom:8px"><span class="m">Servings</span><input id="ncsv" data-nc="v" type="number" min="1" inputmode="decimal" value="${esc(nc.serv)}" style="flex:1;margin:0"></div><div style="display:flex;gap:8px;align-items:center;margin-bottom:8px"><span class="m" style="white-space:nowrap">Total weight</span><input id="ncwt" data-nc="w" type="number" min="0" inputmode="decimal" value="${esc(nc.wt==null?'':nc.wt)}" placeholder="${ncWt().auto||''}" style="flex:1;min-width:0;margin:0"><span class="m">g</span></div><div id="nctot">${ncTotHtml()}</div></div>`+
-    `<button class="b p" data-a="ncsave" id="ncsb"${miss||!nc.rows.length?' disabled style="opacity:.5"':''}>${nc.rv?'Save nutrition':'Use this nutrition'}</button>`;
+    `<button class="b p" data-a="ncsave" id="ncsb"${miss||!nc.rows.length?' disabled style="opacity:.5"':''}>${nc.rv?'Save nutrition':'Use this nutrition'}</button>`+
+    (FDB&&nc.rows.some(x=>x.sel&&x.sel[0]==='u'&&isNZ(FDB[+x.sel.slice(2)]))?nzCredit():'');
 }
 function ncSrch(i){const row=nc.rows[i];return row.sq!=null?`<div style="display:flex;gap:6px;align-items:center;margin-top:8px"><input data-nc="q" data-id="${i}" id="ncq${i}" value="${esc(row.sq)}" placeholder="Search foods" style="flex:1;min-width:0;margin:0"><button class="b" style="margin:0" data-a="ncsx" data-id="${i}">Close</button></div><div id="ncr${i}">${ncSearchHtml(i)}</div>`:''}
 function ncSearchHtml(i){
@@ -1043,7 +1063,7 @@ function ncSearchHtml(i){
   const mine=qw.length?myFoods().filter(f=>{const w=nWords(f.name+' '+(f.brand||''));return qw.every(x=>w.some(y=>y.startsWith(x)))}).slice(0,8):[];
   const us=FDB?foodSearch(q).slice(0,20):[];
   const it=(v,t,sub)=>`<div data-a="ncpk" data-id="${i}" data-v="${v}" style="padding:8px 10px;border-bottom:1px solid var(--bd);cursor:pointer"><div style="font-size:14px">${t}</div><div class="m" style="font-size:12px;margin:0">${sub}</div></div>`;
-  const h=mine.map(f=>it('m:'+f.id,esc(f.name)+(f.brand?' <span class="br">'+esc(f.brand)+'</span>':''),`Your food · per ${esc(f.ref)} ${esc(f.unit)} · ${rn(f.kcal)} kcal`)).join('')+us.map(x=>it('u:'+x,esc(FDB[x][0]),flMac(FDB[x])+' per 100 g')).join('');
+  const h=mine.map(f=>it('m:'+f.id,esc(f.name)+(f.brand?' <span class="br">'+esc(f.brand)+'</span>':''),`Your food · per ${esc(f.ref)} ${esc(f.unit)} · ${rn(f.kcal)} kcal`)).join('')+us.map(x=>it('u:'+x,(isNZ(FDB[x])?'<span class="br" style="font-weight:600">NZ</span> ':'')+esc(FDB[x][0]),flMac(FDB[x])+' per 100 g')).join('')+(us.some(x=>isNZ(FDB[x]))?nzCredit():'');
   return h?`<div style="max-height:260px;overflow:auto;border:1px solid var(--bd);border-radius:10px;margin-top:6px">${h}</div>`:`<p class="m" style="margin:6px 0 0">No matches for “${esc(q)}”. Try a simpler word.</p>`;
 }
 function ncLive(){const t=$('#nctot');if(t)t.innerHTML=ncTotHtml();const b=$('#ncsb');if(b){const {miss}=ncTot(),off=!!miss||!nc.rows.length;b.disabled=off;b.style.opacity=off?'.5':''}}
