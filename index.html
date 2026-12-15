@@ -575,7 +575,7 @@ function stSec(n){const st=STORES[STORE];if(!st)return null;const o=(((S2.store|
   const fresh=c==='Fruit & veg'||c==='Meat & seafood'||c==='Bakery'||c==='Dairy & eggs';
   for(const [id,,,re] of st.secs){if(!re)continue;if(re.test(n)){if(fresh&&!/\b(tinned|canned|dried|uht|long life|sauce|paste|powder|stock|chips|crisps|juice)\b/i.test(n)&&!['bw','a4'].includes(id))break;return id}}
   return STFB[c]||'oth'}
-function stPick(){return `<select id="stsel" aria-label="Store" style="width:auto;max-width:52%;margin:0 0 0 auto;padding:6px 8px;font-size:14px"><option value=""${STORE?'':' selected'}>No store</option>${Object.entries(STORES).map(([k,v])=>`<option value="${k}"${k===STORE?' selected':''}>${esc(v.name)}</option>`).join('')}</select>`}
+function stPick(){return `<select id="stsel" aria-label="Store" style="width:auto;max-width:52%;margin:0 0 0 auto;padding:4px 18px 4px 0;font:inherit;font-size:14px;color:var(--mut);border:0;border-radius:0;box-shadow:none;outline:0;-webkit-appearance:none;appearance:none;background:transparent url(&quot;data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23888' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E&quot;) no-repeat right center/14px;text-align:right;cursor:pointer"><option value=""${STORE?'':' selected'}>No store</option>${Object.entries(STORES).map(([k,v])=>`<option value="${k}"${k===STORE?' selected':''}>${esc(v.name)}</option>`).join('')}</select>`}
 document.addEventListener('change',e=>{if(e.target.id==='stsel'){STORE=e.target.value;try{localStorage.setItem('rbstore',STORE)}catch(x){}R(true)}});
 let lastNav='',lastBar='';
 function addbar(){
