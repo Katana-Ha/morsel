@@ -173,7 +173,7 @@ label.t input{width:22px;height:22px;margin:0}
 <div id="md"></div><div id="rot"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="2" width="10" height="20" rx="2"/><path d="M11 18h2"/></svg><b style="color:var(--fg)">Turn your phone upright</b><span>Recipes can be read sideways: open one and turn the phone.</span></div><div id="scn"><video id="scv" playsinline muted autoplay></video><div class="scg"></div><div class="scp"><div id="scm" class="m">Point the camera at the barcode.</div><div style="display:flex;gap:8px;align-items:center"><input id="scnum" type="text" inputmode="numeric" placeholder="Or type the barcode number" style="flex:1;min-width:0;margin:0"><button class="b" style="margin:0" data-a="bcnum">Find</button></div><button class="b" style="margin:8px 0 0;width:100%" data-a="bcx">Cancel</button></div></div><div id="stb"></div>
 <script>
 const U={g:'g',kg:'kg',ml:'ml',l:'l',tsp:'tsp',tbsp:'tbsp',cup:'cup',cups:'cup',oz:'oz',lb:'lb',lbs:'lb',can:'can',cans:'can',clove:'clove',cloves:'clove'};
-let db=null,dl=null,ready=false,err='',tab=(()=>{try{return localStorage.getItem('rbstart')||'recipes'}catch(e){return 'recipes'}})(),edit=null,q='',msg='',bad='',vw=null;
+let db=null,dl=null,ready=false,err='',tab=(()=>{try{const v=localStorage.getItem('rbstart');return /^(recipes|shop|week|pantry|imp)$/.test(v)?v:'recipes'}catch(e){return 'recipes'}})(),edit=null,q='',msg='',bad='',vw=null;
 const RC={},C={},P={},X={},PL={},H={},LS={};
 const $=s=>document.querySelector(s);
 const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -575,8 +575,8 @@ function stSec(n){const st=STORES[STORE];if(!st)return null;const o=(((S2.store|
   const fresh=c==='Fruit & veg'||c==='Meat & seafood'||c==='Bakery'||c==='Dairy & eggs';
   for(const [id,,,re] of st.secs){if(!re)continue;if(re.test(n)){if(fresh&&!/\b(tinned|canned|dried|uht|long life|sauce|paste|powder|stock|chips|crisps|juice)\b/i.test(n)&&!['bw','a4'].includes(id))break;return id}}
   return STFB[c]||'oth'}
-function stPick(){return `<select id="stsel" aria-label="Store" style="width:auto;max-width:52%;margin:0 0 0 auto;padding:4px 18px 4px 0;font:inherit;font-size:14px;color:var(--mut);border:0;border-radius:0;box-shadow:none;outline:0;-webkit-appearance:none;appearance:none;background:transparent url(&quot;data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23888' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E&quot;) no-repeat right center/14px;text-align:right;cursor:pointer"><option value=""${STORE?'':' selected'}>No store</option>${Object.entries(STORES).map(([k,v])=>`<option value="${k}"${k===STORE?' selected':''}>${esc(v.name)}</option>`).join('')}</select>`}
-document.addEventListener('change',e=>{if(e.target.id==='stsel'){STORE=e.target.value;try{localStorage.setItem('rbstore',STORE)}catch(x){}R(true)}});
+function stPick(){return `<select id="storesel" aria-label="Store" style="width:auto;max-width:52%;margin:0 0 0 auto;padding:4px 18px 4px 0;font:inherit;font-size:14px;color:var(--mut);border:0;border-radius:0;box-shadow:none;outline:0;-webkit-appearance:none;appearance:none;background:transparent url(&quot;data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23888' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E&quot;) no-repeat right center/14px;text-align:right;cursor:pointer"><option value=""${STORE?'':' selected'}>No store</option>${Object.entries(STORES).map(([k,v])=>`<option value="${k}"${k===STORE?' selected':''}>${esc(v.name)}</option>`).join('')}</select>`}
+document.addEventListener('change',e=>{if(e.target.id==='storesel'){STORE=e.target.value;try{localStorage.setItem('rbstore',STORE)}catch(x){}R(true)}});
 let lastNav='',lastBar='';
 function addbar(){
   if(!db||edit||vw||pick||rch||sl||impm||(tab==='pantry'&&pord))return '';
@@ -697,7 +697,8 @@ function dstrip(){
 }
 let dmeal='b';
 function planName(){const a=(DI.targets||{}).active||'maint';return (TSETS.find(x=>x[0]===a)||TSETS[1])[1]}
-function startPref(){const p=(DI.prefs||{}).start;if(p)return p;try{return localStorage.getItem('rbstart')||'recipes'}catch(e){return 'recipes'}}
+const STOK=v=>/^(recipes|shop|week|pantry|imp)$/.test(v||'');
+function startPref(){const p=(DI.prefs||{}).start;if(STOK(p))return p;try{const v=localStorage.getItem('rbstart');return STOK(v)?v:'recipes'}catch(e){return 'recipes'}}
 async function saveTargets(act){
   const sets={};let warn='';
   for(const [k,l] of TSETS){const g=i=>+(($('#'+i+'_'+k)||{}).value)||0;sets[k]={kcal:g('tk')||2000,c:g('tc'),f:g('tf'),p:g('tp')};const tot=sets[k].c+sets[k].f+sets[k].p;if(tot!==100)warn+=l+' adds up to '+tot+'. '}
@@ -1248,7 +1249,7 @@ function addVn(){
     if(sel){
       const au=a.au||'ref',amt=qty(String(a.amt==null?'1':a.amt))||0,ref=+f.ref||1,fac=fFac(f,amt,au),hg=fHasG(f);
       const ub=(k,l)=>`<button class="b${au===k?' p':''}" style="margin:0" data-a="fau" data-id="${k}">${esc(l)}</button>`;
-      h+=`<div class="card" id="afsel">${tick('afadd2')}<b>${esc(f.name)}</b>${f.brand?`<span class="br">${esc(f.brand)}</span>`:''}<div class="m" style="margin-top:6px">Amount, measured in</div><div style="display:flex;gap:8px;align-items:center;clear:both"><input id="afam" value="${esc(a.amt==null?'1':a.amt)}" style="flex:1;margin:4px 0">${ref===1&&!hg&&!fItems(f)?`<span class="m" style="white-space:nowrap;padding-right:6px">${esc(f.unit)}</span>`:ub('ref',fRefL(f))+(ref!==1&&!fItems(f)&&!(hg&&fSrvU(f))?ub('one','1 '+lkOne(f.unit)):'')+(fItems(f)&&fItems(f).n!==1?ub('item','1 '+lkOne(fItems(f).u)):'')+(hg&&!(ref===1&&!fItems(f)&&+f.wg===1)?ub('g','1 g'):'')}</div><div class="m" style="margin-top:6px">${fItems(f)||hg?esc(f.ref+' '+(+f.ref===1?lkOne(f.unit):f.unit)+' = '+[fItems(f)?f.srv:'',hg?f.wg+' g':''].filter(Boolean).join(' · ')):'= '+esc(fQty(f,amt,au))}</div><div class="m">${rn((+f.kcal||0)*fac)} kcal · Carbs ${rn((+f.c||0)*fac)} g · Fat ${rn((+f.f||0)*fac)} g · Protein ${rn((+f.p||0)*fac)} g</div><button class="b" data-a="fed" data-id="${f.id||a.fid}">Edit food</button></div>`;
+      h+=`<div class="card" id="afsel">${tick('afadd2')}<b>${esc(f.name)}</b>${f.brand?`<span class="br">${esc(f.brand)}</span>`:''}<div class="m" style="margin-top:6px">Amount, measured in</div><div style="display:flex;gap:8px;align-items:center;clear:both"><input id="afam" value="${esc(a.amt==null?'1':a.amt)}" style="flex:1;margin:4px 0">${ref===1&&!hg&&!fItems(f)?`<span class="m" style="white-space:nowrap;padding-right:6px">${esc(f.unit)}</span>`:ub('ref',fRefL(f))+(ref!==1&&!fItems(f)&&!(hg&&fSrvU(f))?ub('one','1 '+lkOne(f.unit)):'')+(fItems(f)&&fItems(f).n!==1?ub('item','1 '+lkOne(fItems(f).u)):'')+(hg&&!(ref===1&&!fItems(f)&&+f.wg===1)?ub('g','1 g'):'')}</div><div class="m" style="margin-top:6px">${fItems(f)||hg?esc(f.ref+' '+(+f.ref===1?lkOne(f.unit):f.unit)+' = '+[fItems(f)?f.srv:'',hg?f.wg+' g':''].filter(Boolean).join(' · ')):'<span id="afqty">= '+esc(fQty(f,amt,au))+'</span>'}</div><div class="m" id="afnut">${rn((+f.kcal||0)*fac)} kcal · Carbs ${rn((+f.c||0)*fac)} g · Fat ${rn((+f.f||0)*fac)} g · Protein ${rn((+f.p||0)*fac)} g</div><button class="b" data-a="fed" data-id="${f.id||a.fid}">Edit food</button></div>`;
     }
     if(showQ){
       h+=`<div class="card" style="margin-top:10px"><b>Quick add</b><div class="m" style="font-size:12px">Logged once, not saved as a food.</div><div style="margin-top:10px"><div class="m" style="font-size:12px">Calories</div><div style="display:flex;gap:8px;align-items:center"><input id="afk" type="number" value="${esc(a.kcal)}" style="flex:1;min-width:0;margin:0"><select id="afku" style="width:84px;flex:none;margin:0"><option${a.ku!=='kJ'?' selected':''}>kcal</option><option${a.ku==='kJ'?' selected':''}>kJ</option></select></div><div class="m" id="afkh" style="font-size:12px;min-height:16px;margin-top:2px">${a.ku==='kJ'&&+a.kcal?'= '+rn(+a.kcal/4.184)+' kcal':''}</div></div><div style="display:flex;gap:8px;margin-top:4px">${[['afc','Carbs g',a.c],['aff','Fat g',a.f],['afp','Protein g',a.p]].map(([id,l,v])=>`<div style="flex:1;min-width:0"><div class="m" style="font-size:12px">${l}</div><input id="${id}" type="number" value="${esc(v)}"></div>`).join('')}</div>`+errp+`<button class="b p" data-a="afadd" style="margin:10px 0 0">Add to ${esc(ml)}</button></div>`;
@@ -2166,6 +2167,12 @@ document.addEventListener('touchcancel',()=>swEnd(false));
   new MutationObserver(()=>{const o=md.style.display==='flex';if(was&&!o){st.style.opacity='.99';requestAnimationFrame(()=>requestAnimationFrame(()=>{st.style.opacity=''}))}was=o}).observe(md,{attributes:true,attributeFilter:['style']});
 })();
 document.addEventListener('input',e=>{
+  if(e.target.id!=='afam'||!afo)return;const f=DI[afo.fid];if(!f||f.k!=='food')return;
+  afo.amt=e.target.value;const au=afo.au||'ref',amt=qty(String(afo.amt))||0,fac=fFac(f,amt,au);
+  const n=$('#afnut');if(n)n.textContent=`${rn((+f.kcal||0)*fac)} kcal · Carbs ${rn((+f.c||0)*fac)} g · Fat ${rn((+f.f||0)*fac)} g · Protein ${rn((+f.p||0)*fac)} g`;
+  const qq=$('#afqty');if(qq)qq.textContent='= '+fQty(f,amt,au);
+});
+document.addEventListener('input',e=>{
   if(e.target.id!=='afg'||!afo||!afo.lk)return;
   const set=(id,x)=>{const el=$('#'+id);if(el)el.value=x},g=qty(e.target.value)||0;
   if(afo.lk.L){afo.lk.g=g;lkApply()}
@@ -2198,7 +2205,7 @@ function whenRB(){return window.RB?Promise.resolve(window.RB):new Promise(r=>add
     const fail=x=>{clearTimeout(t);if(x&&x.code==='permission-denied'){db=null;uid=null;ready='denied';err=''}else err=(x&&x.message)||'Sync error';R(true)};
     const sub=(n,tg)=>db.collection(n).onSnapshot(s=>{clearTimeout(t);err='';ready=true;Object.keys(tg).forEach(k=>delete tg[k]);s.docs.forEach(d=>{tg[d.id]=d.data()});R()},fail);
     sub('recipes',RC);sub('checks',C);sub('pantry',P);sub('extras',X);sub('hidden',H);sub('settings',S2);sub('lists',LS);
-    db.collection('data/users/'+uid).onSnapshot(s=>{Object.keys(DI).forEach(k=>delete DI[k]);s.docs.forEach(d=>{DI[d.id]=d.data()});if(!startDone&&DI.prefs&&DI.prefs.start){startDone=true;if(!userNav&&tab!==DI.prefs.start){tab=DI.prefs.start;R(true);return}}R()},()=>{});
+    db.collection('data/users/'+uid).onSnapshot(s=>{Object.keys(DI).forEach(k=>delete DI[k]);s.docs.forEach(d=>{DI[d.id]=d.data()});if(!startDone&&DI.prefs&&STOK(DI.prefs.start)){startDone=true;if(!userNav&&tab!==DI.prefs.start){tab=DI.prefs.start;R(true);return}}R()},()=>{});
     R(true);
   });
 })();
