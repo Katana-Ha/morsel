@@ -542,6 +542,41 @@ const CATS=[
 ];
 const ORD=['Fruit & veg','Meat & seafood','Dairy & eggs','Bakery','Frozen','Pasta, rice & grains','Baking','Tins & sauces','Oils & vinegars','Spices & herbs','Snacks','Drinks','Household','Other'];
 function cat(n){const o=((S2.cats||{}).map||{})[ckey(n)];if(o)return o;for(const [c,r] of CATS)if(r.test(n))return c;return 'Other'}
+
+// ---- Stores: group the shopping list by a store's aisles ----
+// Each section: [id, heading, what's there, pattern]. Checked in order after Frozen; anything left falls back by category.
+const STORES={
+  pns_tauriko:{name:'Pak’nSave Tauriko',secs:[
+    ['fv','Fruit & veg','',null],
+    ['bak','Bakery','',null],
+    ['meat','Meat & seafood','',null],
+    ['a3','Aisle 3','Drinks, juice, water, mixers',/\b(soft drinks?|fizzy|cola|coke|pepsi|sprite|fanta|lemonade|l ?& ?p|soda|tonic|mixers?|ginger ale|ginger beer|juice|water|energy drinks?|red bull|v energy|monster|cordial|ribena|kombucha|sports? drinks?|powerade|gatorade)\b/i],
+    ['a4','Aisle 4','Breakfast, canned fruit, spreads, UHT milk, gluten free',/\b(cereal|muesli|granola|oats|rolled oats|porridge|weet-?bix|cornflakes|rice bubbles|canned fruit|tinned fruit|fruit salad in|peaches in|pears in|apricots in|jam|honey|peanut butter|marmite|vegemite|nutella|spreads?|uht|long life milk|gluten free)\b/i],
+    ['a5','Aisle 5','Biscuits, crackers, lunchbox bars',/\b(biscuits?|cookies?|crackers?|rice crackers|muesli bars?|lunchbox|snack bars?|bars?)\b/i],
+    ['a6','Aisle 6','Lollies, chocolate, tea, coffee, hot drinks',/\b(confectionery|lollies|lolly|sweets|chocolate bars?|chocolate block|chocolate|tea|tea bags|green tea|coffee|coffee pods?|capsules?|instant coffee|milo|hot chocolate|drinking chocolate)\b/i],
+    ['a7','Aisle 7','Baking, flour, sugar, desserts, canned fish, soup, canned veg',/\b(flour|sugar|icing|baking powder|baking soda|bicarb\w*|yeast|cocoa|vanilla|essence|choc(olate)? chips|cornflour|cornstarch|gelatine|food colou?ring|sprinkles|desiccated coconut|custard powder|jelly|dessert|home ?brew\w*|tinned (tuna|salmon|fish|sardines)|canned (tuna|salmon|fish|sardines)|tuna|sardines|soups?|canned|tinned|(chopped|crushed|diced) tomatoes|baked beans|spaghetti in|(kidney|black|cannellini|butter|borlotti) beans|chickpeas|lentils|creamed corn|corn kernels)\b/i],
+    ['a8','Aisle 8','Oils, pickles, dressings, sauces, stock, vinegar, herbs & spices',/\b(oil|olive oil|cooking spray|ghee|dripping|pickles?|gherkins?|olives?|antipasto|sun[- ]?dried|dressings?|mayo|mayonnaise|aioli|tomato sauce|ketchup|bbq sauce|barbecue sauce|mustard|relish|chutney|worcestershire|pasta sauce|passata|tomato paste|tomato puree|cooking sauces?|simmer sauce|stock|broth|vinegar|herbs?|spices?|salt|pepper|cumin|paprika|turmeric|cinnamon|nutmeg|oregano|cardamom|cloves|chilli flakes|chili flakes|curry powder|garam masala|bay leaves|seasoning)\b/i],
+    ['a9','Aisle 9','Laundry, dishwash, cleaning, insect, plastic storage',/\b(laundry|washing powder|detergent|fabric softener|dishwash\w*|dish ?washing|rinse aid|brush(es)?|scrub\w*|fuel|firelighters?|insect\w*|fly spray|cleaning|cleaner|bleach|spray and wipe|sponges?|cloths?|gloves|plastic storage|containers?)\b/i],
+    ['a10','Aisle 10','International, noodles, Mexican, rice, pasta',/\b(soy sauce|soy|fish sauce|oyster sauce|hoisin|sweet chilli|sriracha|coconut (milk|cream)|curry paste|miso|tahini|nori|noodles?|ramen|mexican|taco|tortillas?|salsa|burrito|enchilada|nachos|refried|rice|basmati|jasmine|pasta|spaghetti|penne|fusilli|lasagne|macaroni|couscous|quinoa)\b/i],
+    ['a11','Aisle 11','Hair, body, deodorant, shaving, tissues, toilet paper',/\b(shampoo|conditioner|hair\w*|body ?wash|shower gel|soap|hand ?wash|deodorant|antiperspirant|razors?|shaving|tissues|toilet (paper|rolls?)|paper towels?)\b/i],
+    ['a12','Aisle 12','Skincare, medicines, oral care, baby',/\b(skin ?care|moisturi[sz]er|sunscreen|lotion|panadol|paracetamol|ibuprofen|nurofen|medicine|plasters?|toothpaste|toothbrush\w*|floss|mouthwash|tampons?|pads|liners|baby food|nappies|nappy|baby wipes|wipes)\b/i],
+    ['a13','Aisle 13','Pet food, rubbish bags, wraps',/\b(cat food|dog food|pet\w*|kitty litter|litter|rubbish bags?|bin (bags?|liners?)|cling ?wrap|glad wrap|foil|baking paper|sandwich bags?|zip ?lock|freezer bags)\b/i],
+    ['cw','Centre wall','Protein foods, sports, supplements, vitamins',/\b(protein (powder|bars?|shakes?|drinks?)|whey|supplements?|vitamins?|electrolytes?)\b/i],
+    ['bw','Back wall','Small goods, nuts, snacks, chips, eggs',/\b(eggs?|nuts?|almonds?|cashews?|peanuts|walnuts?|pecans?|pistachios?|scroggin|trail mix|dried fruit|raisins?|sultanas?|popcorn|snacks?|chips|crisps|ham|salami|bacon|chorizo|luncheon|saveloys?|frankfurters?|cheerios|pastrami|prosciutto|small goods)\b/i],
+    ['dc','Dairy & chilled','',null],
+    ['fz','Frozen','',null],
+    ['oth','Other','',null]]}};
+// fallback by category, for each store section
+const STFB={'Fruit & veg':'fv','Bakery':'bak','Meat & seafood':'meat','Dairy & eggs':'dc','Frozen':'fz','Pasta, rice & grains':'a10','Baking':'a7','Tins & sauces':'a8','Oils & vinegars':'a8','Spices & herbs':'a8','Snacks':'bw','Drinks':'a3','Household':'a9','Other':'oth'};
+let STORE=(()=>{try{const v=localStorage.getItem('rbstore')||'';return STORES[v]?v:''}catch(e){return ''}})();
+function stSec(n){const st=STORES[STORE];if(!st)return null;const o=(((S2.store||{}).map||{})[STORE]||{})[ckey(n)];if(o&&st.secs.some(x=>x[0]===o))return o;
+  const c=cat(n);if(c==='Frozen')return 'fz';
+  // fresh food stays with the fresh sections unless it's clearly packaged
+  const fresh=c==='Fruit & veg'||c==='Meat & seafood'||c==='Bakery'||c==='Dairy & eggs';
+  for(const [id,,,re] of st.secs){if(!re)continue;if(re.test(n)){if(fresh&&!/\b(tinned|canned|dried|uht|long life|sauce|paste|powder|stock|chips|crisps|juice)\b/i.test(n)&&!['bw','a4'].includes(id))break;return id}}
+  return STFB[c]||'oth'}
+function stPick(){return `<select id="stsel" aria-label="Store" style="width:auto;max-width:52%;margin:0 0 0 auto;padding:6px 8px;font-size:14px"><option value=""${STORE?'':' selected'}>No store</option>${Object.entries(STORES).map(([k,v])=>`<option value="${k}"${k===STORE?' selected':''}>${esc(v.name)}</option>`).join('')}</select>`}
+document.addEventListener('change',e=>{if(e.target.id==='stsel'){STORE=e.target.value;try{localStorage.setItem('rbstore',STORE)}catch(x){}R(true)}});
 let lastNav='',lastBar='';
 function addbar(){
   if(!db||edit||vw||pick||rch||sl||impm||(tab==='pantry'&&pord))return '';
@@ -587,7 +622,9 @@ const ic=p=>`<svg viewBox="0 0 24 24">${p}</svg>`;
 function grow(el){el.style.height='auto';el.style.height=(el.scrollHeight+2)+'px'}
 function openItem(id){
   const it=shop().find(x=>x.id===id);if(!it)return;
-  $('#md').innerHTML=`<div class="card" style="max-width:340px;width:100%"><b>Edit item</b><input id="eit" value="${esc(fmt(it))}"><button class="b p" data-a="eisv" data-id="${id}">Save</button><button class="b" data-a="tx">Cancel</button></div>`;
+  const st=STORES[STORE],cur=st?stSec(it.n):cat(it.n);
+  const opts=st?st.secs.map(([k,h,w])=>`<option value="${k}"${k===cur?' selected':''}>${esc(h+(w?' · '+w:''))}</option>`).join(''):ORD.map(c=>`<option${c===cur?' selected':''}>${esc(c)}</option>`).join('');
+  $('#md').innerHTML=`<div class="card" style="max-width:340px;width:100%"><b>Edit item</b><input id="eit" value="${esc(fmt(it))}"><div class="m" style="margin-top:6px">${st?'Where it is in '+esc(st.name):'Where it sits on the list'}</div><select id="eisec" data-n="${esc(it.n)}" data-c="${esc(cur)}">${opts}</select><button class="b p" data-a="eisv" data-id="${id}">Save</button><button class="b" data-a="tx">Cancel</button></div>`;
   $('#md').style.display='flex';
 }
 function openLS(id){
@@ -1138,7 +1175,7 @@ async function saveFile(name,text){
 function buildBackup(){
   const arr=o=>Object.entries(o).map(([id,v])=>Object.assign({id},v));
   const di=Object.entries(DI).map(([id,v])=>Object.assign({id},v));
-  return{app:'recipe-box',version:2,exported:new Date().toISOString(),recipes:arr(RC),pantry:arr(P),extras:arr(X),lists:arr(LS),settings:{usuals:S2.usuals||null,cats:S2.cats||null,shoplists:S2.shoplists||null,rcats:S2.rcats||null},diary:{foods:di.filter(e=>e.k==='food'),meals:di.filter(e=>e.k==='meal'),entries:di.filter(e=>e.k==='e'),targets:DI.targets||null,prefs:DI.prefs||null,streak:DI.streak||null}};
+  return{app:'recipe-box',version:2,exported:new Date().toISOString(),recipes:arr(RC),pantry:arr(P),extras:arr(X),lists:arr(LS),settings:{usuals:S2.usuals||null,cats:S2.cats||null,store:S2.store||null,shoplists:S2.shoplists||null,rcats:S2.rcats||null},diary:{foods:di.filter(e=>e.k==='food'),meals:di.filter(e=>e.k==='meal'),entries:di.filter(e=>e.k==='e'),targets:DI.targets||null,prefs:DI.prefs||null,streak:DI.streak||null}};
 }
 async function restoreAll(o){
   const strip=x=>{const y=Object.assign({},x);delete y.id;return y};
@@ -1154,6 +1191,7 @@ async function restoreAll(o){
   const st=o.settings||{};
   if(st.usuals&&!S2.usuals)jobs.push(db.doc('settings/usuals').set(st.usuals));
   if(st.cats&&!S2.cats)jobs.push(db.doc('settings/cats').set(st.cats));
+  if(st.store&&!S2.store)jobs.push(db.doc('settings/store').set(st.store));
   if(st.rcats&&st.rcats.cats&&!S2.rcats)jobs.push(db.doc('settings/rcats').set(st.rcats));
   if(st.shoplists&&st.shoplists.lists)jobs.push(db.doc('settings/shoplists').set({lists:Object.assign({},st.shoplists.lists,slDefs())}));
   let note='';
@@ -1429,7 +1467,7 @@ function oldweek(){
 function lsHead(){
   const ls=shopLists(),c=curList();
   const menu=lsOpen?`<div class="card lmn">${ls.map(l=>{const n=shop(l.id).filter(i=>!C[i.id]).length;return `<button class="lmi" data-a="lpick" data-id="${esc(l.id)}"><span class="ck">${l.id===c.id?'✓':''}</span><span>${esc(l.name)}</span><span class="m">${n||''}</span></button>`}).join('')}<button class="lmi lmx" data-a="lnew"><span class="ck">+</span><span>New list</span></button><button class="lmi lmx" data-a="lman"><span class="ck"></span><span>Manage lists</span></button></div>`:'';
-  return `<div class="lhd"><button class="lsb${lsOpen?' op':''}" data-a="lsopen" aria-haspopup="true" aria-expanded="${lsOpen}">${esc(c.name)}<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></button></div>${menu}`;
+  return `<div class="lhd"><button class="lsb${lsOpen?' op':''}" data-a="lsopen" aria-haspopup="true" aria-expanded="${lsOpen}">${esc(c.name)}<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></button>${stPick()}</div>${menu}`;
 }
 function shopV(){
   const s=shop(),add1=lsHead(),toP=curList().pantry;
@@ -1437,7 +1475,8 @@ function shopV(){
   const row=i=>`<div class="row swd" data-sw="shop" data-a="tog" data-id="${i.id}" style="cursor:pointer"><input type="checkbox" ${C[i.id]?'checked':''} style="width:22px;height:22px;margin:0;pointer-events:none" tabindex="-1"><span class="${C[i.id]?'done':''}">${esc(fmt(i))}${toP&&P[i.pk]&&!C[i.id]?` <span class="m">· pantry: ${esc(fmt(P[i.pk]))}</span>`:''}</span><button class="b" style="margin-left:auto" data-a="xdel" data-id="${i.id}">✕</button></div>`;
   const td=s.filter(i=>!C[i.id]),dn=s.filter(i=>C[i.id]);
   return add1+`<p class="m">Tap an item to tick it off.${toP?' Ticked items move to your pantry.':''}</p>`+(pnsOn()&&td.length?`<button class="b p" style="margin:0 0 4px" data-a="pns">Shop at Pak’nSave</button>`:'')
-   +(td.length?ORD.filter(c=>td.some(i=>cat(i.n)===c)).map(c=>`<h3 style="margin:14px 0 6px;font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)">${esc(c)}</h3><div class="card">${td.filter(i=>cat(i.n)===c).map(row).join('')}</div>`).join(''):'<p class="m">Everything is ticked off.</p>')
+   +(td.length?(STORES[STORE]?STORES[STORE].secs.filter(([id])=>td.some(i=>stSec(i.n)===id)).map(([id,h,w])=>`<h3 style="margin:14px 0 6px;font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)">${esc(h)}${w?` <span style="text-transform:none;letter-spacing:0;font-weight:400">· ${esc(w)}</span>`:''}</h3><div class="card">${td.filter(i=>stSec(i.n)===id).map(row).join('')}</div>`).join('')
+      :ORD.filter(c=>td.some(i=>cat(i.n)===c)).map(c=>`<h3 style="margin:14px 0 6px;font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)">${esc(c)}</h3><div class="card">${td.filter(i=>cat(i.n)===c).map(row).join('')}</div>`).join('')):'<p class="m">Everything is ticked off.</p>')
    +(dn.length?`<h3 style="margin:16px 0 6px">Purchased (${dn.length})</h3><button class="b" style="margin-bottom:8px" data-a="clrp">Clear all purchased</button><div class="card">${dn.map(row).join('')}</div>`:'')
    +'';
 }
@@ -1765,7 +1804,9 @@ document.addEventListener('click',async e=>{
   }
   else if(a==='phrm'){snapForm();fimg=''}
   else if(a==='ctsv'||a==='ctauto'){const k=ckey(b.dataset.n),m=Object.assign({},(S2.cats||{}).map);if(a==='ctsv')m[k]=$('#ctsel').value;else delete m[k];db.doc('settings/cats').set({map:m});$('#md').style.display='none'}
-  else if(a==='eisv'){const v=$('#eit').value.trim(),it=shop().find(x=>x.id===id);if(v&&it&&v!==fmt(it)){rm(id);xAdd(v)}$('#md').style.display='none'}
+  else if(a==='eisv'){const v=$('#eit').value.trim(),it=shop().find(x=>x.id===id),se=$('#eisec');
+    if(se&&se.value!==se.dataset.c){const k=ckey(se.dataset.n);if(STORES[STORE]){const all=Object.assign({},(S2.store||{}).map),m=Object.assign({},all[STORE]);m[k]=se.value;all[STORE]=m;S2.store={map:all};db.doc('settings/store').set({map:all})}
+      else{const m=Object.assign({},(S2.cats||{}).map);m[k]=se.value;S2.cats={map:m};db.doc('settings/cats').set({map:m})}R(true)}if(v&&it&&v!==fmt(it)){rm(id);xAdd(v)}$('#md').style.display='none'}
   else if(a==='sdr'){sdOpen=false;rch=true;rq=''}
   else if(a==='sds'){sdOpen=false;sl='choose'}
   else if(a==='rback')rch=false;
