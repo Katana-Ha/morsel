@@ -737,7 +737,7 @@ function foodsList(){
 }
 function mealsList(){
   const ms=Object.entries(DI).filter(([i,e])=>e.k==='meal').map(([i,e])=>Object.assign({id:i},e)).sort((a,b)=>(a.name||'').localeCompare(b.name||''));
-  return ms.map(m=>{const s=dsum(m.items||[]);return `<div class="card rc${afo.mid===m.id?' pickd':''}" data-a="mpick" data-id="${m.id}" style="display:flex;align-items:center;gap:8px"><div style="flex:1;min-width:0"><b>${esc(m.name)}</b><div class="m" style="font-size:12px">${(m.items||[]).length} items</div><div class="m" style="font-size:12px">${esc(msum(s))}</div><div class="m" style="font-size:12px">${esc((m.items||[]).map(x=>x.name).join(', '))}</div></div><button class="pl" style="width:38px;height:38px;flex:none;display:${afo.mid===m.id?'flex':'none'}" data-a="afadd2" aria-label="Add">${CHKI}</button><button class="b" style="margin:0" data-a="mdel" data-id="${m.id}" aria-label="Delete saved meal">✕</button></div>`}).join('')||'<p class="m">No saved meals yet. Open a meal in your diary and tap “Save as meal”.</p>';
+  return ms.map(m=>{const s=dsum(m.items||[]);return `<div class="card rc${afo.mid===m.id?' pickd':''}" data-a="mpick" data-id="${m.id}" style="display:flex;align-items:center;gap:8px"><div style="flex:1;min-width:0"><b>${esc(m.name)}</b><div class="m" style="font-size:12px">${(m.items||[]).length} items</div><div class="m" style="font-size:12px">${esc(msum(s))}</div><div class="m" style="font-size:12px">${esc((m.items||[]).map(x=>x.name).join(', '))}</div></div><button class="pl" style="width:38px;height:38px;flex:none" data-a="madd" data-id="${m.id}" aria-label="Add ${esc(m.name)}">${CHKI}</button></div>`}).join('')||'<p class="m">No saved meals yet. Open a meal in your diary and tap “Save as meal”.</p>';
 }
 // Food lookup: USDA FoodData Central (public domain), built into foods.json as
 // [name, kcal, carbs, fat, protein, "portion|grams;..."] per 100 g.
@@ -1574,6 +1574,11 @@ function fsList(){
   const fs=Object.entries(DI).filter(([i,e])=>e.k==='food'&&((e.name||'')+' '+(e.brand||'')).toLowerCase().includes(q)).map(([i,e])=>Object.assign({id:i},e)).sort((a,b)=>(a.name||'').localeCompare(b.name||''));
   return fs.map(f=>`<div class="card rc" data-a="fed" data-id="${f.id}"><b>${esc(f.name)}</b>${f.brand?`<span class="br">${esc(f.brand)}</span>`:''}<div class="m" style="font-size:12px">per ${esc(f.ref)} ${esc(f.unit)} · ${rn(f.kcal)} kcal</div><div class="m" style="font-size:12px">Carbs ${rn(f.c)} g · Fat ${rn(f.f)} g · Protein ${rn(f.p)} g</div></div>`).join('')||'<p class="m">No saved foods yet. Tap “+ New food” to add one.</p>';
 }
+function myMealsPage(){
+  if(!uid)return '<button class="b" data-a="mback">← Back</button><p class="m">Saved meals are private to you and need you to be signed in.</p>';
+  const ms=Object.entries(DI).filter(([i,e])=>e.k==='meal').map(([i,e])=>Object.assign({id:i},e)).sort((a,b)=>(a.name||'').localeCompare(b.name||''));
+  return `<button class="b" data-a="mback">← Back</button><h2 style="margin:12px 0 4px">My meals</h2><p class="m" style="margin-top:0">To save a meal, open a meal in your diary and tap “Save as meal”.</p>`+(ms.map(m=>{const s=dsum(m.items||[]);return `<div class="card" style="display:flex;align-items:center;gap:8px"><div style="flex:1;min-width:0"><b>${esc(m.name)}</b><div class="m" style="font-size:12px">${(m.items||[]).length} items · ${esc(msum(s))}</div><div class="m" style="font-size:12px">${esc((m.items||[]).map(x=>x.name).join(', '))}</div></div><button class="b" style="margin:0" data-a="mdel" data-id="${m.id}">Delete</button></div>`}).join('')||'<p class="m">No saved meals yet.</p>');
+}
 function foodsPage(){
   if(!uid)return '<button class="b" data-a="mback">← Back</button><p class="m">Saved foods are private to you and need you to be signed in.</p>';
   return `<button class="b" data-a="mback">← Back</button><div style="display:flex;align-items:center;justify-content:space-between;margin:12px 0 8px"><h2 style="margin:0">Saved foods</h2><button class="b p" style="margin:0" data-a="fnew">+ New food</button></div><span class="srch"><input id="fsq" placeholder="Search saved foods" value="${esc(fsrch)}"><button type="button" class="sx" data-a="sclr" aria-label="Clear search"><svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></span><div id="fsl">${fsList()}</div>`;
@@ -1582,14 +1587,15 @@ function moreV(){
   const html=impAll(),parts=html.split(/(?=<div class="card"><b>)/).filter(p=>p.indexOf('<div class="card"><b>')===0);
   const title=p=>(p.match(/^<div class="card"><b>(.*?)<\/b>/)||[])[1]||'';
   if(moreSec==='Saved foods')return foodsPage();
+  if(moreSec==='My meals')return myMealsPage();
   if(moreSec){
     const p=parts.find(x=>title(x)===moreSec);
     const body=p?p.replace(/^<div class="card"><b>.*?<\/b>/,'<div class="card">').replace(/<p class="m">[^<]*<\/p>\s*$/,''):'';
     return `<button class="b" data-a="mback">← Back</button><h2 style="margin:12px 0 8px">${esc(LBL[moreSec]||moreSec)}</h2>${body}<p class="m">${esc(msg)}</p>`;
   }
   const ts=parts.map(title);
-  if(uid)ts.push('Saved foods');
-  const G=[['week','Diary',['Nutrition targets','Saved foods','Logging streak','Pantry use']],['shop','Shop',['Shopping lists','Pack sizes','Pak’nSave','Saved lists']],['recipes','Recipes',['Recipe categories','Older version']],['imp','General',['Opens on','Account','Apple Watch','Backup/Restore']]];
+  if(uid)ts.push('Saved foods','My meals');
+  const G=[['week','Diary',['Nutrition targets','Saved foods','My meals','Logging streak','Pantry use']],['shop','Shop',['Shopping lists','Pack sizes','Pak’nSave','Saved lists']],['recipes','Recipes',['Recipe categories','Older version']],['imp','General',['Opens on','Account','Apple Watch','Backup/Restore']]];
   const used=new Set(G.flatMap(g=>g[2])),rest=ts.filter(t=>!used.has(t));
   if(rest.length)G[3][2]=G[3][2].concat(rest);
   return G.map(([ic,nm,its])=>{const r=its.filter(t=>ts.includes(t));return r.length?`<div class="mgh">${ICO[ic]}<span>${nm}</span></div><div class="card mgc">${r.map(t=>`<button class="mgr" data-a="msec" data-id="${esc(t)}"><b>${esc(LBL[t]||t)}</b><span style="color:var(--mut);font-size:20px">›</span></button>`).join('')}</div>`:''}).join('');
@@ -1663,7 +1669,8 @@ document.addEventListener('click',async e=>{
   if(Date.now()-swT<500)return;
   if((sdOpen||rsd||psd)&&!e.target.closest('.sd,[data-a="xadd"],[data-a="rmenu"],[data-a="padd"]')){sdOpen=false;rsd=false;psd=false;R(true)}
   const b=e.target.closest('[data-a]');if(!b||b.tagName==='INPUT')return;
-  const a=b.dataset.a,id=b.dataset.id;
+  let a=b.dataset.a;const id=b.dataset.id;
+  if(a==='madd'&&afo){snapAf();afo.mid=id;a='afadd2'}
   try{
   if(a==='signin'){err='';try{await RB.signIn()}catch(x){err=authErr(x)}}
   else if(a==='signout'){await RB.signOut();location.reload();return}
