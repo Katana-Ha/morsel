@@ -1289,6 +1289,7 @@ function diaryV(){
   if(dview==='meal')return dayV();
   return `<div class="dhd">`+dsumCard(ddate)+dstrip()+`<p class="m" style="margin:2px 0 0;padding-bottom:8px">${esc(dlabel(ddate))}${dmsg?' · '+esc(dmsg):''}</p></div>`+M6.map(([k,l])=>{const es=dents(ddate,k);if(!es.length)return `<div class="card rc swr mty" data-swr="meal" data-a="dopen" data-id="${k}"><b>${l}</b><button class="pl sm" data-a="dadd" data-id="${k}" aria-label="Add food">${PLUSI}</button></div>`;return `<div class="card rc swr mfl" data-swr="meal" data-a="dopen" data-id="${k}"><div class="mhd"><b>${l}</b><button class="pl sm" data-a="dadd" data-id="${k}" aria-label="Add food">${PLUSI}</button></div><div class="m" style="font-size:12px;margin-top:0">${es.length?esc(msum(dsum(es))):''}</div><div class="m" style="margin-top:6px;font-size:13px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden">${es.length?es.map(e=>esc(e.name)).join(', '):'Nothing added'}</div></div>`}).join('');
 }
+function recFood(e){if(e.fid&&DI[e.fid]&&DI[e.fid].k==='food')return e.fid;const n=(e.name||'').trim().toLowerCase(),b=(e.brand||'').trim().toLowerCase();if(!n)return null;const fs=Object.entries(DI).filter(([i,f])=>f.k==='food'&&(f.name||'').trim().toLowerCase()===n);const m=fs.find(([i,f])=>(f.brand||'').trim().toLowerCase()===b)||fs[0];return m?m[0]:null}
 function recentFoods(){const seen=new Set(),out=[];for(const e of Object.entries(DI).filter(([i,e])=>e.k==='e'&&!e.rid).map(([i,e])=>Object.assign({id:i},e)).sort((a,b)=>(b.t||0)-(a.t||0))){const k=(e.name||'').toLowerCase();if(seen.has(k))continue;seen.add(k);out.push(e);if(out.length>=8)break}return out}
 function afList(){const q=(afo.q||'').toLowerCase();return rcs().filter(r=>(r.title||'').toLowerCase().includes(q)).map(r=>`<div class="card rc${afo.rid===r.id?' pickd':''}" data-a="afpick" data-id="${r.id}"><b>${esc(r.title)}</b><div class="m">${r.nut?rn(r.nut.calories)+' kcal per serving':'No nutrition saved'}</div></div>`).join('')||'<p class="m">No recipes found.</p>'}
 // servings eaten, whether typed as servings or grams
@@ -1768,7 +1769,7 @@ document.addEventListener('click',async e=>{
       else{
         const amt=qty(String(afo.amt==null?'1':afo.amt))||0,au=afo.au||'ref',ref=+f.ref||1;
         if(amt<=0)afo.err='Enter an amount.';
-        else{const fac=fFac(f,amt,au);es=[{name:f.name,brand:f.brand||'',qty:fQty(f,amt,au),kcal:(+f.kcal||0)*fac,c:(+f.c||0)*fac,f:(+f.f||0)*fac,p:(+f.p||0)*fac}]}
+        else{const fac=fFac(f,amt,au);es=[{name:f.name,brand:f.brand||'',fid:afo.fid,qty:fQty(f,amt,au),kcal:(+f.kcal||0)*fac,c:(+f.c||0)*fac,f:(+f.f||0)*fac,p:(+f.p||0)*fac}]}
       }
     }else{
       const m=DI[afo.mid];
@@ -1791,7 +1792,7 @@ document.addEventListener('click',async e=>{
   else if(a==='afmode'){snapAf();afo.mode=id;if(FL.c==='q')FL.st=null}
   else if(a==='afpick'){snapAf();afo.rid=id;afo.port='1';afo.ru='srv';toTop()}
   else if(a==='afru'){snapAf();const r=RC[afo.rid],g=r&&r.nut&&+r.nut.g;if(g&&id!==(afo.ru||'srv')){const v=qty(String(afo.port))||0;afo.port=String(id==='g'?Math.round(v*g):Math.round(v/g*100)/100);afo.ru=id}}
-  else if(a==='afrec'){snapAf();const e=DI[id];if(e){afo.fid=null;afo.name=e.name;afo.kcal=rn(e.kcal);afo.ku='kcal';afo.lk=null;afo.c=rn(e.c);afo.f=rn(e.f);afo.p=rn(e.p);toTop()}}
+  else if(a==='afrec'){snapAf();const e=DI[id];const fk=e&&recFood(e);if(fk){afo.fid=fk;afo.name=DI[fk].name||'';afo.amt='1';afo.au='ref';afo.qf=false;afo.lk=null;afo.kcal='';FL={c:null,st:null};toTop()}else if(e){afo.fid=null;afo.name=e.name;afo.kcal=rn(e.kcal);afo.ku='kcal';afo.lk=null;afo.c=rn(e.c);afo.f=rn(e.f);afo.p=rn(e.p);toTop()}}
   else if(a==='afsvadd'){
     snapAf();afo.err='';const nm=(afo.name||'').trim();
     if(!nm)afo.err='Add a name first.';
