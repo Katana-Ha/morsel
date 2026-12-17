@@ -915,6 +915,16 @@ function lkApply(){
 }
 // one unit expressed in servings, to convert the amount when switching units
 function lkPerSrv(lk,u){return u==='srv'?1:u==='item'?1/lk.ni:(lk.sg?1/lk.sg:0)}
+// what one serving is, for the "1 serving is" box: "20 g", "2 slices" or "2 slices (76 g)"
+function lkSrvTxt(lk){const w=lk.sg?rn(lk.sg)+' '+(lk.mu==='ml'?'ml':'g'):'';return lk.items?lk.items+(w?' ('+w+')':''):w}
+// the user typed what a serving is: a weight changes the serving's values (from per 100), a count adds per-item amounts
+function lkSrvSet(v){const lk=afo&&afo.lk;if(!lk||!lk.L)return;v=String(v||'').trim().replace(/\s+/g,' ');
+  const wm=v.match(/(\d+(?:\.\d+)?)\s*(g|grams?|gm|ml|mls|millilitres?|milliliters?)\b/i),cm=v.match(/^(\d+(?:\.\d+)?)\s+(?!(?:g|grams?|gm|ml|mls|millilitres?|milliliters?)\b)([a-z][^()]*?)\s*(?:\(|$)/i);
+  if(wm){const w=+wm[1];if(w>0){if(lk.r100)lk.rs={kcal:lk.r100.kcal*w/100,c:lk.r100.c*w/100,f:lk.r100.f*w/100,p:lk.r100.p*w/100};else if(lk.rs&&lk.sg)lk.r100={kcal:lk.rs.kcal*100/w,c:lk.rs.c*100/w,f:lk.rs.f*100/w,p:lk.rs.p*100/w};lk.sg=w;if(/^ml/i.test(wm[2]))lk.mu='ml'}}
+  if(cm){lk.items=cm[1]+' '+cm[2].trim();lk.ni=+cm[1];lk.iu=cm[2].trim()}else if(!v||wm&&!cm){lk.items=null;lk.ni=0;lk.iu='';if(lk.u==='item'){lk.u='srv';lk.g=1}}
+  if(!lk.rs&&lk.r100&&lk.sg)lk.rs={kcal:lk.r100.kcal*lk.sg/100,c:lk.r100.c*lk.sg/100,f:lk.r100.f*lk.sg/100,p:lk.r100.p*lk.sg/100};
+  lkApply()}
+document.addEventListener('change',e=>{if(e.target.id==='afsv'&&afo&&afo.lk){snapAf();lkSrvSet(e.target.value);R(true)}});
 function lkBtns(lk){
   if(!lk.L)return '<span class="m">g</span>';
   const us=lkUnits(lk);if(us.length<2)return `<span class="m" style="white-space:nowrap">${lk.u==='g'?lkMu(lk):lk.u==='item'?esc(lk.iu):'servings'}</span>`;
@@ -977,7 +987,7 @@ function fdFill(c,d,src,ch){
   if(!afo)return;
   const nm=((afo.name||'').trim()&&src!=='Open Food Facts')?afo.name.trim():(d.name||afo.name||'');
   const r100=h||(sv&&sg?{kcal:sv.kcal*100/sg,c:sv.c*100/sg,f:sv.f*100/sg,p:sv.p*100/sg}:null);
-  const lk={L:1,nm,r100,rs:sv,sg,mu,items:it||null,ni:im?+im[1]:0,iu:im?im[2]:'',u:ch==='h'?'g':'srv',g:ch==='h'?100:1};
+  const lk={L:1,nm,br:d.brand||'',r100,rs:sv,sg,mu,items:it||null,ni:im?+im[1]:0,iu:im?im[2]:'',u:ch==='h'?'g':'srv',g:ch==='h'?100:1};
   afo.name=nm;afo.ku='kcal';afo.lk=lk;afo.fid=null;lkApply();
   FL={c,st:'done',txt:'Filled in from '+esc(src)+(ch==='h'?' for 100 '+muL:' for one serving'+(it?' ('+esc(it)+(sg?', '+sgT:'')+')':(sg?' ('+sgT+')':'')))+'. Change the amount below and the numbers update. Check anything before adding.'};
   R(true);
@@ -1252,8 +1262,8 @@ function addVn(){
       h+=`<div class="card" id="afsel">${tick('afadd2')}<b>${esc(f.name)}</b>${f.brand?`<span class="br">${esc(f.brand)}</span>`:''}<div class="m" style="margin-top:6px">Amount, measured in</div><div style="display:flex;gap:8px;align-items:center;clear:both"><input id="afam" value="${esc(a.amt==null?'1':a.amt)}" style="flex:1;margin:4px 0">${ref===1&&!hg&&!fItems(f)?`<span class="m" style="white-space:nowrap;padding-right:6px">${esc(f.unit)}</span>`:ub('ref',fRefL(f))+(ref!==1&&!fItems(f)&&!(hg&&fSrvU(f))?ub('one','1 '+lkOne(f.unit)):'')+(fItems(f)&&fItems(f).n!==1?ub('item','1 '+lkOne(fItems(f).u)):'')+(hg&&!(ref===1&&!fItems(f)&&+f.wg===1)?ub('g','1 g'):'')}</div><div class="m" style="margin-top:6px">${fItems(f)||hg?esc(f.ref+' '+(+f.ref===1?lkOne(f.unit):f.unit)+' = '+[fItems(f)?f.srv:'',hg?f.wg+' g':''].filter(Boolean).join(' · ')):'<span id="afqty">= '+esc(fQty(f,amt,au))+'</span>'}</div><div class="m" id="afnut">${rn((+f.kcal||0)*fac)} kcal · Carbs ${rn((+f.c||0)*fac)} g · Fat ${rn((+f.f||0)*fac)} g · Protein ${rn((+f.p||0)*fac)} g</div><button class="b" data-a="fed" data-id="${f.id||a.fid}">Edit food</button></div>`;
     }
     if(showQ){
-      h+=`<div class="card" style="margin-top:10px"><b>Quick add</b><div class="m" style="font-size:12px">Logged once, not saved as a food.</div><div style="margin-top:10px"><div class="m" style="font-size:12px">Calories</div><div style="display:flex;gap:8px;align-items:center"><input id="afk" type="number" value="${esc(a.kcal)}" style="flex:1;min-width:0;margin:0"><select id="afku" style="width:84px;flex:none;margin:0"><option${a.ku!=='kJ'?' selected':''}>kcal</option><option${a.ku==='kJ'?' selected':''}>kJ</option></select></div><div class="m" id="afkh" style="font-size:12px;min-height:16px;margin-top:2px">${a.ku==='kJ'&&+a.kcal?'= '+rn(+a.kcal/4.184)+' kcal':''}</div></div><div style="display:flex;gap:8px;margin-top:4px">${[['afc','Carbs g',a.c],['aff','Fat g',a.f],['afp','Protein g',a.p]].map(([id,l,v])=>`<div style="flex:1;min-width:0"><div class="m" style="font-size:12px">${l}</div><input id="${id}" type="number" value="${esc(v)}"></div>`).join('')}</div>`+errp+`<button class="b p" data-a="afadd" style="margin:10px 0 0">Add to ${esc(ml)}</button></div>`;
-      if(a.lk)h=h.replace('<button class="b p" data-a="afadd"',`<div style="display:flex;align-items:center;gap:8px;margin-top:10px"><span class="m" style="white-space:nowrap">Amount</span><input id="afg" type="number" inputmode="decimal" min="0" step="any" value="${esc(a.lk.g)}" style="flex:1;min-width:0;margin:0">${lkBtns(a.lk)}</div><div class="m" style="font-size:12px">Change the amount and the numbers above update.</div><button class="b p" data-a="afadd"`);
+      h+=`<div class="card" style="margin-top:10px"><b>Add food</b><div style="margin-top:10px"><div class="m" style="font-size:12px">Calories</div><div style="display:flex;gap:8px;align-items:center"><input id="afk" type="number" value="${esc(a.kcal)}" style="flex:1;min-width:0;margin:0"><select id="afku" style="width:84px;flex:none;margin:0"><option${a.ku!=='kJ'?' selected':''}>kcal</option><option${a.ku==='kJ'?' selected':''}>kJ</option></select></div><div class="m" id="afkh" style="font-size:12px;min-height:16px;margin-top:2px">${a.ku==='kJ'&&+a.kcal?'= '+rn(+a.kcal/4.184)+' kcal':''}</div></div><div style="display:flex;gap:8px;margin-top:4px">${[['afc','Carbs g',a.c],['aff','Fat g',a.f],['afp','Protein g',a.p]].map(([id,l,v])=>`<div style="flex:1;min-width:0"><div class="m" style="font-size:12px">${l}</div><input id="${id}" type="number" value="${esc(v)}"></div>`).join('')}</div>`+errp+`<button class="b p" data-a="afadd" style="margin:10px 0 0">Quick add to ${esc(ml)}</button><button class="b" data-a="afsvadd" style="margin:10px 0 0">Save as food and add to ${esc(ml)}</button><div class="m" style="font-size:12px;margin-top:4px">Quick add logs it once. Save as food also keeps it in Your foods for next time.</div></div>`;
+      if(a.lk)h=h.replace('<button class="b p" data-a="afadd"',`<div style="display:flex;align-items:center;gap:8px;margin-top:10px"><span class="m" style="white-space:nowrap">Amount</span><input id="afg" type="number" inputmode="decimal" min="0" step="any" value="${esc(a.lk.g)}" style="flex:1;min-width:0;margin:0">${lkBtns(a.lk)}</div><div class="m" style="font-size:12px">Change the amount and the numbers above update.</div>${a.lk.L&&(a.lk.rs||a.lk.r100)?`<div style="display:flex;align-items:center;gap:8px;margin-top:8px"><span class="m" style="white-space:nowrap">1 serving is</span><input id="afsv" placeholder="e.g. 20 g or 2 cookies" value="${esc(lkSrvTxt(a.lk))}" style="flex:1;min-width:0;margin:0"></div>`:''}<button class="b p" data-a="afadd"`);
     }
     h+=(sel||showQ?'':errp);
     const qe=!String(a.name||'').trim();h+=`<div id="afrest"${qe?'':' style="display:none"'}>`;
@@ -1782,7 +1792,18 @@ document.addEventListener('click',async e=>{
   else if(a==='afpick'){snapAf();afo.rid=id;afo.port='1';afo.ru='srv';toTop()}
   else if(a==='afru'){snapAf();const r=RC[afo.rid],g=r&&r.nut&&+r.nut.g;if(g&&id!==(afo.ru||'srv')){const v=qty(String(afo.port))||0;afo.port=String(id==='g'?Math.round(v*g):Math.round(v/g*100)/100);afo.ru=id}}
   else if(a==='afrec'){snapAf();const e=DI[id];if(e){afo.fid=null;afo.name=e.name;afo.kcal=rn(e.kcal);afo.ku='kcal';afo.lk=null;afo.c=rn(e.c);afo.f=rn(e.f);afo.p=rn(e.p);toTop()}}
-  else if(a==='afadd'){
+  else if(a==='afsvadd'){
+    snapAf();afo.err='';const nm=(afo.name||'').trim();
+    if(!nm)afo.err='Add a name first.';
+    else if(!uid)afo.err='Sign in to save foods.';
+    else{const lk=afo.lk&&afo.lk.L?afo.lk:null,r1=x=>Math.round((+x||0)*10)/10;let d;
+      if(lk&&lk.rs){const it=lk.items&&lk.ni>0;d={ref:it?lk.ni:1,unit:it?lk.iu:'serving',kcal:r1(lk.rs.kcal),c:r1(lk.rs.c),f:r1(lk.rs.f),p:r1(lk.rs.p)};if(lk.sg>0)d.wg=lk.sg}
+      else if(lk&&lk.r100)d={ref:100,unit:lk.mu==='ml'?'ml':'g',kcal:r1(lk.r100.kcal),c:r1(lk.r100.c),f:r1(lk.r100.f),p:r1(lk.r100.p)};
+      else d={ref:1,unit:'serving',kcal:Math.round((+afo.kcal||0)/(afo.ku==='kJ'?4.184:1)*10)/10,c:+afo.c||0,f:+afo.f||0,p:+afo.p||0};
+      db.collection('data/users/'+uid).add(Object.assign({k:'food',name:nm,brand:(lk&&lk.br)||'',t:Date.now()},d)).catch(()=>{});
+      a='afadd'}
+  }
+  if(a==='afadd'){
     snapAf();let e=null;afo.err='';
     if(afo.mode==='recipe'){
       const r=RC[afo.rid];
