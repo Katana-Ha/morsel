@@ -222,6 +222,19 @@ function openRC(id){
   $('#md').innerHTML=`<div class="card" style="max-width:340px;width:100%"><b>${id?'Edit category':'New recipe category'}</b><input id="rcn" placeholder="Category name (e.g. Desserts)" value="${esc(c.name||'')}"><button class="b p" data-a="rcsv" data-id="${esc(id||'')}">Save</button><button class="b" data-a="tx">Cancel</button>${id&&id!=='whole'?`<button class="b" data-a="rcdel" data-id="${esc(id)}">Delete</button>`:''}</div>`;
   $('#md').style.display='flex';setTimeout(()=>{const i=$('#rcn');if(i&&!id)i.focus()},50);
 }
+function openPaste(){
+  $('#md').innerHTML=`<div class="card" style="max-width:420px;width:100%;max-height:90%;overflow:auto"><b>Paste a list</b><p class="m">In Paprika, open the grocery list, select the items and copy them (or use Share → Copy). Paste them here. Aisle headings and blank lines are skipped, and items already on ${esc(curList().name||'this list')} aren’t added twice.</p><textarea id="pxt" placeholder="One item per line" style="min-height:160px"></textarea><p class="m" id="pxm" style="color:#b91c1c"></p><button class="b p" data-a="pxadd">Add to list</button><button class="b" data-a="tx">Cancel</button></div>`;
+  $('#md').style.display='flex';setTimeout(()=>{const i=$('#pxt');if(i)i.focus()},50);
+}
+const PAPH=/^(produce|fruits?|vegetables|fruits? (and|&) veg(etables|gies)?|baking|baking (and|&) spices|spices|spices (and|&) (seasonings|herbs)|herbs (and|&) spices|dairy|dairy (and|&) eggs|eggs|refrigerated|chilled|meat|meat (and|&) (seafood|fish|poultry)|seafood|fish|poultry|deli|bakery|bread|bread (and|&) bakery|canned|canned goods|canned (and|&) jarred|tins?|frozen|frozen foods?|beverages|drinks|condiments|sauces|condiments (and|&) sauces|snacks|sweets|pasta|pasta (and|&) (rice|grains)|grains|rice|cereal|cereals?|breakfast|breakfast (and|&) cereal|oils|oils (and|&) vinegars?|international|ethnic|asian|mexican|household|cleaning|personal care|health|health (and|&) beauty|baby|pets?|pet food|alcohol|wine|beer|nuts|nuts (and|&) seeds|dried fruits?|tea|coffee|tea (and|&) coffee|misc|miscellaneous|other|uncategori[sz]ed|groceries|grocery list|shopping list)$/i;
+function papParse(t){const out=[],seen=new Set();
+  for(let l of String(t).split(/\r?\n/)){
+    l=l.replace(/\u00a0/g,' ').trim();if(!l)continue;
+    if(/^(✓|✔|☑|\[x\])/i.test(l))continue;
+    for(let j=0;j<3;j++)l=l.replace(/^(\[ ?\]|[-*•·◦▪☐□○◯‣–—]|\d+[.)](?=\s))\s*/,'');l=l.trim();if(/^(✓|✔|☑|\[x\])/i.test(l))continue;
+    if(!l||/:$/.test(l)||PAPH.test(l.replace(/\s+/g,' ')))continue;
+    const k=l.toLowerCase();if(seen.has(k))continue;seen.add(k);out.push(l)}
+  return out}
 function setList(id){cl=id;lsOpen=false;try{localStorage.setItem('rbshopl',id)}catch(e){}}
 function xAdd(text,l){l=l||curList().id;return db.collection('extras').add(l==='main'?{text}:{text,l})}
 function shop(l){
@@ -580,7 +593,7 @@ document.addEventListener('change',e=>{if(e.target.id==='storesel'){STORE=e.targ
 let lastNav='',lastBar='';
 function addbar(){
   if(!db||edit||vw||pick||rch||sl||impm||(tab==='pantry'&&(pord||prm)))return '';
-  if(tab==='shop')return (sdOpen?'<div class="sd"><button data-a="sdr">Add recipe</button><button data-a="sds">Add saved list</button></div>':'')+'<div class="addbar"><input id="xa" placeholder="Add an item (e.g. 2 bananas)"><button data-a="xadd" aria-label="Add"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button></div>';
+  if(tab==='shop')return (sdOpen?'<div class="sd"><button data-a="sdr">Add recipe</button><button data-a="sds">Add saved list</button><button data-a="sdp">Paste a list (e.g. from Paprika)</button></div>':'')+'<div class="addbar"><input id="xa" placeholder="Add an item (e.g. 2 bananas)"><button data-a="xadd" aria-label="Add"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button></div>';
   if(tab==='pantry')return (psd?'<div class="sd"><button data-a="pord">Paste a Pak’nSave order</button></div>':'')+'<div class="addbar"><input id="pa" placeholder="Search or add (e.g. 2 kg rice)" autocomplete="off"><button data-a="padd" aria-label="Add"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button></div>';
   return '';
 }
@@ -1876,6 +1889,11 @@ document.addEventListener('click',async e=>{
       else{const m=Object.assign({},(S2.cats||{}).map);m[k]=se.value;S2.cats={map:m};db.doc('settings/cats').set({map:m})}R(true)}if(v&&it&&v!==fmt(it)){rm(id);xAdd(v)}$('#md').style.display='none'}
   else if(a==='sdr'){sdOpen=false;rch=true;rq=''}
   else if(a==='sds'){sdOpen=false;sl='choose'}
+  else if(a==='sdp'){sdOpen=false;openPaste()}
+  else if(a==='pxadd'){const its=papParse(($('#pxt')||{}).value||''),have=new Set(shop().filter(i=>!C[i.id]).map(i=>fmt(i).toLowerCase())),nw=its.filter(t=>!have.has(t.toLowerCase())),ln=curList();
+    if(!its.length){const m=$('#pxm');if(m)m.textContent='No items found. Paste one item per line.';return}
+    nw.forEach(t=>xAdd(t,ln.id));
+    $('#md').innerHTML=`<div class="card" style="max-width:340px;width:100%"><b>Added ${nw.length} item${nw.length===1?'':'s'}</b><p class="m">to ${esc(ln.name||'your list')}.${its.length>nw.length?' '+(its.length-nw.length)+' already on the list.':''}</p><button class="b p" data-a="tx">Done</button></div>`;if(document.activeElement)document.activeElement.blur()}
   else if(a==='rback')rch=false;
   else if(a==='rpk'){rch=false;pick=id;psv=Math.round((+RC[id].servings||1)*(SC[id]||1)*100)/100||1;sel={}}
   else if(a==='slback')sl=(sl&&sl!=='choose')?'choose':null;
