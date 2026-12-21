@@ -1067,6 +1067,7 @@ function usdaMatches(n){
 }
 function ncPortions(r){return (r[5]||'').split(';').filter(Boolean).map(x=>{const [d,g]=x.split('|'),m=d.match(/^([\d.]+)\s*(.*)$/);return {a:m?+m[1]:1,d:m?m[2]:d,g:+g}})}
 function ncDef(p,sel){
+  if(sel&&sel[0]==='r'){const r=ncRec(sel);return r?ncRDef(p,r):''}
   if(!sel||p.q==null)return '';
   const u=p.u||'',G={g:1,kg:1000,oz:28.35,lb:453.6},V={ml:1,l:1000,tsp:5,tbsp:15,cup:250};
   if(sel[0]==='m'){
@@ -1086,9 +1087,16 @@ function ncDef(p,sel){
   if(!u){const pp=fnd(/\bmedium\b/i)||ps.find(x=>!/\b(cup|tbsp|tablespoon|tsp|teaspoon|oz|serving|package|slice|NLEA)/i.test(x.d));if(pp)return r1(p.q*pp.g/pp.a)}
   return '';
 }
-function ncUnit(sel){if(!sel)return '';if(sel[0]==='m'){const f=DI[sel.slice(2)];return f?String(f.unit||'g'):''}return 'g'}
+// a linked recipe with saved nutrition: counted per gram when its serving weight is known, else per serving
+const ncRec=sel=>{const r=sel&&sel[0]==='r'&&RC[sel.slice(2)];return r&&r.nut?r:null};
+const ncRG=r=>+(r.nut&&r.nut.g)>0;
+function ncRDef(p,r){const G={g:1,kg:1000,oz:28.35,lb:453.6},V={ml:1,l:1000,tsp:5,tbsp:15,cup:250},u=p.u||'',q=p.q==null?1:p.q,sv=+r.servings||1;
+  if(ncRG(r)){if(G[u])return r1(q*G[u]);if(V[u])return r1(q*V[u]);if(!u)return r1(q*(+r.nut.wt||+r.nut.g*sv));return ''}
+  return u?'':r1(q*sv)}
+function ncUnit(sel){if(!sel)return '';if(sel[0]==='r'){const r=ncRec(sel);return r?(ncRG(r)?'g':'servings'):''}if(sel[0]==='m'){const f=DI[sel.slice(2)];return f?String(f.unit||'g'):''}return 'g'}
 function ncVal(row){
   const a=qty(String(row.amt==null?'':row.amt));if(!row.sel||!(a>=0)||row.amt===''||row.amt==null)return null;
+  if(row.sel[0]==='r'){const r=ncRec(row.sel);if(!r)return null;const n=r.nut,k=ncRG(r)?a/+n.g:a;return {k:(+n.calories||0)*k,c:(+n.carbs_g||0)*k,f:(+n.fat_g||0)*k,p:(+n.protein_g||0)*k}}
   if(row.sel[0]==='m'){const f=DI[row.sel.slice(2)];if(!f)return null;const k=a/(+f.ref||1);return {k:(+f.kcal||0)*k,c:(+f.c||0)*k,f:(+f.f||0)*k,p:(+f.p||0)*k}}
   const r=FDB&&FDB[+row.sel.slice(2)];if(!r)return null;const k=a/100;return {k:r[1]*k,c:r[2]*k,f:r[3]*k,p:r[4]*k};
 }
@@ -1105,14 +1113,17 @@ async function ncStart(rid){
   if(!rv)snapForm();
   let off=false;try{await foodDB()}catch(e){off=true}
   const ing=((rv?src:fv)||{}).ing||'';
-  const lines=expandLines(ing.split('\n').map(x=>x.trim()).filter(Boolean),0).filter(x=>!/:\s*$/.test(x)&&/[a-z]/i.test(x));
+  const lines=[],rl={};
+  for(const l of ing.split('\n').map(x=>x.trim()).filter(Boolean)){const m=l.match(/\[\[(.+?)\]\]/),sub=m&&rcs().find(r=>(r.title||'').toLowerCase()===m[1].trim().toLowerCase());
+    if(sub&&sub.id!==rv&&sub.nut){lines.push(l);rl[l]=sub.id}else lines.push(...expandLines([l],0))}
+  for(let j=lines.length-1;j>=0;j--)if(!rl[lines[j]]&&(/:\s*$/.test(lines[j])||!/[a-z]/i.test(lines[j])))lines.splice(j,1);
   const prev=rv?(src.nutSel||[]):fnsel||((edit&&edit!=='new'&&RC[edit]&&RC[edit].nutSel)||[]);
-  const ok=sel=>sel&&(sel[0]==='m'?!!DI[sel.slice(2)]:!!(FDB&&FDB[+sel.slice(2)]));
+  const ok=sel=>sel&&(sel[0]==='r'?!!ncRec(sel):sel[0]==='m'?!!DI[sel.slice(2)]:!!(FDB&&FDB[+sel.slice(2)]));
   const pn=rv?src.nut:(fnut||(edit&&edit!=='new'&&RC[edit]&&RC[edit].nut));
-  nc={off,rv,wt:pn&&pn.wtm?pn.wt:null,serv:(rv?+src.servings:(fv&&+fv.servings))||4,rows:lines.map(l=>{const row={line:l,p:parseIng(l),auto:true};ncAuto(row);const o=prev.find(x=>x.l===l);if(o&&ok(o.s)){row.sel=o.s;row.amt=o.a;row.auto=false}return row}),addFor:null,addName:''};
+  nc={off,rv,wt:pn&&pn.wtm?pn.wt:null,serv:(rv?+src.servings:(fv&&+fv.servings))||4,rows:lines.map(l=>{const row={line:l,p:parseIng(l.replace(/\[\[(.+?)\]\]/g,'$1')),auto:true};if(rl[l]){row.rid=rl[l];row.my=[];row.us=[];row.sel='r:'+rl[l];row.amt=ncDef(row.p,row.sel);row.auto=false}else ncAuto(row);const o=prev.find(x=>x.l===l);if(o&&ok(o.s)){row.sel=o.s;row.amt=o.a;row.auto=false}return row}),addFor:null,addName:''};
 }
 // grams for a row: lookup foods are per gram; saved foods only when measured in g or ml
-function ncGrams(row){const a=+row.amt;if(!row.sel||!(a>0))return null;if(row.sel[0]==='u')return a;const f=DI[row.sel.slice(2)],u=f&&String(f.unit||'').toLowerCase().trim();return u==='g'||u==='ml'?a:null}
+function ncGrams(row){const a=+row.amt;if(!row.sel||!(a>0))return null;if(row.sel[0]==='u')return a;if(row.sel[0]==='r'){const r=ncRec(row.sel);return r?(ncRG(r)?a:null):null}const f=DI[row.sel.slice(2)],u=f&&String(f.unit||'').toLowerCase().trim();return u==='g'||u==='ml'?a:null}
 function ncWt(){let g=0,skip=0;nc.rows.forEach(r=>{const x=ncGrams(r);if(x==null)skip++;else g+=x});const man=nc.wt!=null&&String(nc.wt).trim()!==''&&+nc.wt>0;return {auto:Math.round(g),skip,man,tot:man?+nc.wt:Math.round(g)}}
 function ncTot(){const t={k:0,c:0,f:0,p:0};let miss=0;nc.rows.forEach(r=>{const v=ncVal(r);if(!v){miss++;return}t.k+=v.k;t.c+=v.c;t.f+=v.f;t.p+=v.p});return {t,miss}}
 const ncMac=v=>`${rn(v.k)} kcal · Carbs ${r1(v.c)} g · Fat ${r1(v.f)} g · Protein ${r1(v.p)} g`;
@@ -1130,11 +1141,12 @@ function ncV(){
   const all=myFoods().sort((a,b)=>(a.name||'').localeCompare(b.name||''));
   const fo=f=>`${esc(f.name)}${f.brand?' ('+esc(f.brand)+')':''} · per ${esc(f.ref)} ${esc(f.unit)}`;
   const rows=nc.rows.map((row,i)=>{
-    const head=`<div style="font-weight:600;margin-bottom:6px">${esc(row.line)}</div>`;
+    const head=`<div style="font-weight:600;margin-bottom:6px">${esc(row.line.replace(/\[\[(.+?)\]\]/g,'$1'))}</div>`;
+    if(!row.my)ncAuto(row);
     if(!row.my.length&&!row.us.length&&!row.sel)return `<div class="card">${head}<p class="m" style="margin:0 0 8px">Not in your saved foods${nc.off?'':' or the lookup list'}. Add it as a food to continue, or search with different words.</p><button class="b p" style="margin:0" data-a="ncadd" data-id="${i}">Add this food</button> <button class="b" style="margin:0" data-a="ncsrch" data-id="${i}">Search</button>${ncSrch(i)}</div>`;
     const tie=!row.sel&&row.my.length>1;
     const opt=(v,l)=>`<option value="${v}"${row.sel===v?' selected':''}>${l}</option>`;
-    const sel=`<select data-nc="s" data-id="${i}" style="margin:0">${row.sel?'':`<option value="">${tie?'Choose which one…':'Choose a food…'}</option>`}${row.my.length?`<optgroup label="Your foods">${row.my.map(id=>DI[id]?opt('m:'+id,fo(Object.assign({id},DI[id]))):'').join('')}</optgroup>`:''}${row.us.length?`<optgroup label="Lookup (USDA)">${row.us.map(x=>opt('u:'+x,esc(FDB[x][0]))).join('')}</optgroup>`:''}${all.length?`<optgroup label="All your foods">${all.filter(f=>!row.my.includes(f.id)).map(f=>opt('m:'+f.id,fo(f))).join('')}</optgroup>`:''}<option value="add">+ Add a new food…</option></select>`;
+    const sel=`<select data-nc="s" data-id="${i}" style="margin:0">${row.sel?'':`<option value="">${tie?'Choose which one…':'Choose a food…'}</option>`}${row.rid&&RC[row.rid]?`<optgroup label="Your recipe">${opt('r:'+row.rid,esc(RC[row.rid].title)+(ncRG(RC[row.rid])?' · its nutrition per g':' · per serving'))}</optgroup>`:''}${row.my.length?`<optgroup label="Your foods">${row.my.map(id=>DI[id]?opt('m:'+id,fo(Object.assign({id},DI[id]))):'').join('')}</optgroup>`:''}${row.us.length?`<optgroup label="Lookup (USDA)">${row.us.map(x=>opt('u:'+x,esc(FDB[x][0]))).join('')}</optgroup>`:''}${all.length?`<optgroup label="All your foods">${all.filter(f=>!row.my.includes(f.id)).map(f=>opt('m:'+f.id,fo(f))).join('')}</optgroup>`:''}<option value="add">+ Add a new food…</option></select>`;
     return `<div class="card${tie?' nct':''}">${head}${tie?'<p class="m" style="margin:0 0 6px;color:var(--ac)">You have more than one saved food with this name. Choose one.</p>':''}<div style="display:flex;gap:6px;align-items:center">${sel.replace('style="margin:0"','style="margin:0;flex:1;min-width:0"')}<button class="b" style="margin:0;flex:none" data-a="ncsrch" data-id="${i}">Search</button></div>${ncSrch(i)}${row.sel?`<div style="display:flex;gap:8px;align-items:center;margin-top:8px"><span class="m" style="white-space:nowrap">Amount</span><input data-nc="a" data-id="${i}" type="number" inputmode="decimal" min="0" value="${esc(row.amt==null?'':row.amt)}" style="flex:1;min-width:0;margin:0"><span class="m" style="white-space:nowrap">${esc(ncUnit(row.sel))}</span></div><div class="m" id="ncm${i}" style="font-size:12px;margin-top:4px">${ncRowMac(row)}</div>`:''}</div>`;
   }).join('');
   const {miss}=ncTot();
