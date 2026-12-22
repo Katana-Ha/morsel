@@ -1202,7 +1202,7 @@ function ncSearchHtml(i){
 }
 function ncLive(){const t=$('#nctot');if(t)t.innerHTML=ncTotHtml();const b=$('#ncsb');if(b){const {miss}=ncTot(),off=!!miss||!nc.rows.length;b.disabled=off;b.style.opacity=off?'.5':''}}
 document.addEventListener('input',e=>{
-  const t=e.target,k=t.dataset&&t.dataset.nc;if(t.id==='afpt'&&afo){afo.port=t.value;afLive();return}if(!nc||!k)return;
+  const t=e.target,k=t.dataset&&t.dataset.nc;if(t.id==='afpt'&&afo){afo.port=t.value;afPLive();return}if(!nc||!k)return;
   if(k==='q'){const i=+t.dataset.id;nc.rows[i].sq=t.value;const r=$('#ncr'+i);if(r)r.innerHTML=ncSearchHtml(i);return}
   if(k==='a'){const i=+t.dataset.id;nc.rows[i].amt=t.value;const m=$('#ncm'+i);if(m)m.innerHTML=ncRowMac(nc.rows[i]);ncLive()}
   else if(k==='v'){nc.serv=t.value;ncLive()}
@@ -1235,7 +1235,7 @@ function dayVn(){
 function toTop(){setTimeout(()=>{const s=$('#sc');if(s)s.scrollTop=0},30)}
 let lastVK='';
 let rtm=null;
-function lateR(){clearTimeout(rtm);rtm=setTimeout(()=>R(true),450)}
+function lateR(){clearTimeout(rtm);rtm=setTimeout(()=>R(),450)} // not forced: a redraw would take the cursor out of a box tapped meanwhile
 async function saveFile(name,text){
   const blob=new Blob([text],{type:'application/json'});
   const mob=/iPhone|iPad|iPod|Android/.test(navigator.userAgent)||(/Macintosh/.test(navigator.userAgent)&&navigator.maxTouchPoints>1);
@@ -1353,7 +1353,7 @@ function recentFoods(){const seen=new Set(),out=[];for(const e of Object.entries
 function afList(){const q=(afo.q||'').toLowerCase();return rcs().filter(r=>(r.title||'').toLowerCase().includes(q)).map(r=>`<div class="card rc${afo.rid===r.id?' pickd':''}" data-a="afpick" data-id="${r.id}"><b>${esc(r.title)}</b><div class="m">${r.nut?rn(r.nut.calories)+' kcal per serving':'No nutrition saved'}</div></div>`).join('')||'<p class="m">No recipes found.</p>'}
 // servings eaten, whether typed as servings or grams
 function afPort(r){const v=qty(String(afo.port))||0,g=r&&r.nut&&+r.nut.g>0?+r.nut.g:0;return afo.ru==='g'&&g?v/g:v}
-function afLive(){const r=afo&&RC[afo.rid];if(!r)return;const n=r.nut,pg=n&&+n.g>0?+n.g:0,port=afPort(r),v=qty(String(afo.port))||0;
+function afPLive(){const r=afo&&RC[afo.rid];if(!r)return;const n=r.nut,pg=n&&+n.g>0?+n.g:0,port=afPort(r),v=qty(String(afo.port))||0;
   const q=$('#afeq');if(q&&pg){const sv=Math.round(v/pg*100)/100;q.textContent='= '+(afo.ru==='g'?sv+(sv===1?' serving':' servings'):rn(v*pg)+' g')}
   const u=$('#afnu');if(u&&n)u.textContent=`${rn((+n.calories||0)*port)} kcal · Carbs ${rn((+n.carbs_g||0)*port)} g · Fat ${rn((+n.fat_g||0)*port)} g · Protein ${rn((+n.protein_g||0)*port)} g`}
 function snapAf(){
@@ -2176,6 +2176,16 @@ function fit(){
   const md=$('#md');if(md){const o=vv?vv.offsetTop:0;md.style.top='calc(max(env(safe-area-inset-top,0px),2px) + '+o+'px)';const st=$('#stb');if(st)st.style.top=o+'px';md.style.bottom='auto';md.style.height='calc('+vh+'px - max(env(safe-area-inset-top,0px),2px))'}
 }
 // When typing in a popup, scroll its card so the box being typed in sits in view above the keyboard.
+// First tap into a box puts the cursor at the end, wherever the finger lands (iOS puts it at the start when the
+// tap is left of the text). Tapping again places it as usual.
+const caretBox=t=>t&&t.tagName==='INPUT'&&/^(text|number|search|url|tel)$/.test(t.type);
+function caretEnd(i){
+  if(i.type!=='number'){try{if(i.selectionStart===i.selectionEnd)i.setSelectionRange(i.value.length,i.value.length)}catch(e){}return}
+  // number boxes don't allow setting the cursor, but writing the value again moves it to the end
+  const v=i.value;if(v){i.value='';i.value=v}}
+let caretT=null;
+document.addEventListener('pointerdown',e=>{caretT=caretBox(e.target)&&document.activeElement!==e.target?e.target:null},true);
+document.addEventListener('click',e=>{const t=caretT;caretT=null;if(t&&e.target===t&&document.activeElement===t)caretEnd(t)});
 function scReveal(){
   const ae=document.activeElement,sc=$('#sc'),vv=window.visualViewport;if(!ae||!sc||!vv||!sc.contains(ae)||!/INPUT|TEXTAREA|SELECT/.test(ae.tagName))return;
   if(window.innerHeight-vv.height<100)return;
