@@ -259,7 +259,13 @@ function shop(l){
     it.q-=it.rq||0;it.r=false;it.has=it.q>0.0001;return true;
   }).sort((a,b)=>a.n.localeCompare(b.n));
 }
-const fmt=i=>(i.has?(Math.round(i.q*100)/100)+(i.u?' '+i.u:'')+' ':'')+i.n;
+// Things counted by the pack in the pantry: "1 packet", "3 sachets". Kept apart from U, so recipe and shopping lines read as before.
+const PU={packet:'packets',sachet:'sachets',bag:'bags',box:'boxes',jar:'jars',bottle:'bottles',tub:'tubs',tin:'tins',block:'blocks',bunch:'bunches',loaf:'loaves'};
+const PUW=Object.assign({pkt:'packet',pkts:'packet',packs:'packet'},...Object.entries(PU).map(([k,v])=>({[k]:k,[v]:k})));
+const uS=(q,u)=>PU[u]&&q>1?PU[u]:u;
+// "sachets popcorn" -> {u:'sachet',n:'popcorn'}; null when the name doesn't start with a pack word
+function puSplit(n){const m=String(n||'').match(/^([a-z]+)\.?\s+(?:of\s+)?(.+)$/i),u=m&&PUW[m[1].toLowerCase()];return u?{u,n:m[2]}:null}
+const fmt=i=>(i.has?(Math.round(i.q*100)/100)+(i.u?' '+uS(i.q,i.u):'')+' ':'')+i.n;
 
 async function tick(id,on){
   const it=shop().find(x=>x.id===id);if(!it)return;
@@ -286,6 +292,8 @@ function pMatch(n){const a=pnm(n);if(!a)return null;let best=null,bl=0;
   for(const [id,pi] of Object.entries(P)){const b=pnm(pi.n);if(!b)continue;if(a===b)return id;if(a.endsWith(' '+b)&&b.length>bl){best=id;bl=b.length}}return best}
 function pConv(q,u,t){if(u===t)return q;const M={g:1,kg:1000,oz:28.35,lb:453.6},V={ml:1,l:1000,tsp:5,tbsp:15,cup:250};
   if(M[u]&&M[t])return q*M[u]/M[t];if(V[u]&&V[t])return q*V[u]/V[t];return null}
+// for taking off: "1 sachet yeast" comes off yeast kept in sachets, and 1 packet comes off a plain count
+function pConvT(f,q,u,n,t){const c=f(q,u,t);if(c!=null)return c;const s=!u&&puSplit(n);if(s&&s.u===t)return q;return PU[u]&&!t?q:null}
 const pList=()=>(shopLists().find(l=>l.pantry)||shopLists()[0]);
 // remove from the pantry and put on the shopping list (unless it's already there); returns the new list item's id
 async function pantryOut(id,it){it=it||P[id];if(!it)return null;await db.doc('pantry/'+id).delete();
@@ -297,7 +305,7 @@ async function cookIt(rid,scale,quiet){
   const r=RC[rid];if(!r)return;const W={},prev={};
   for(const line of String(r.ing||'').split('\n')){const t=line.trim();if(!t||/:$/.test(t)||/\[\[/.test(t))continue;
     const p=parseIng(t);if(p.q==null||!p.n)continue;const id=pMatch(p.n);if(!id)continue;
-    const pi=W[id]||P[id];if(!pi||!pi.has||!(pi.q>0))continue;const amt=pConv(p.q*(scale||1),p.u,pi.u);if(amt==null)continue;
+    const pi=W[id]||P[id];if(!pi||!pi.has||!(pi.q>0))continue;const amt=pConvT(pConv,p.q*(scale||1),p.u,p.n,pi.u);if(amt==null)continue;
     if(!prev[id])prev[id]=Object.assign({},P[id]);W[id]=Object.assign({},pi,{q:pi.q-amt})}
   const was=r.cooked||null;db.doc('recipes/'+rid).update({cooked:Date.now()});
   const ids=Object.keys(W),outs=[],added=[];
@@ -317,13 +325,14 @@ const packs=()=>(S2.packs&&S2.packs.map)||{};
 const packAsk=()=>!(S2.packs&&S2.packs.ask===false);
 function packSave(m,extra){return db.doc('settings/packs').set(Object.assign({},S2.packs||{},{map:m},extra||{}))}
 function packSet(n,v){const m=Object.assign({},packs());if(v)m[pnm(n)]=v;else delete m[pnm(n)];return packSave(m)}
-const amtS=(q,u)=>(Math.round(q*1000)/1000)+(u?' '+u:'');
+const amtS=(q,u)=>(Math.round(q*1000)/1000)+(u?' '+uS(q,u):'');
 // "1.5 kg", "500g", "6", "2 litres" -> {q,u}; null if it isn't an amount
 function amtP(s){s=String(s||'').trim().replace(/(\d)([a-zA-Z])/,'$1 $2');if(!s)return null;const p=parseIng(s+' x');if(p.q==null||!(p.q>0))return null;
-  if(p.n!=='x'){const w=p.n.replace(/\s*x$/,'').trim().toLowerCase();if(/^(litres?|liters?|ltrs?)$/.test(w))p.u='l';else if(/^(grams?|gms?|grammes?)$/.test(w))p.u='g';else if(/^(kilograms?|kilos?|kgs)$/.test(w))p.u='kg';else if(/^(millilitres?|milliliters?|mls)$/.test(w))p.u='ml';else if(/^(ea|each|pk|pack|packs|items?)$/.test(w))p.u='';else return null}
+  if(p.n!=='x'){const w=p.n.replace(/\s*x$/,'').trim().toLowerCase();if(/^(litres?|liters?|ltrs?)$/.test(w))p.u='l';else if(/^(grams?|gms?|grammes?)$/.test(w))p.u='g';else if(/^(kilograms?|kilos?|kgs)$/.test(w))p.u='kg';else if(/^(millilitres?|milliliters?|mls)$/.test(w))p.u='ml';else if(PUW[w]||(w==='pack'&&p.q<=1))p.u=PUW[w]||'packet';else if(/^(ea|each|pk|pack|packs|items?)$/.test(w))p.u='';else return null}
   return{q:p.q,u:p.u}}
 // add an amount to the pantry, joining an item of the same name whose units convert; q null = have it, amount unknown
 async function pPut(n,q,u,pid){
+  const sp=q!=null&&!u&&!(P[pid]&&pnm(P[pid].n)===pnm(n))&&puSplit(n);if(sp){n=sp.n;u=sp.u;pid=sid(key(sp))}
   const a=pnm(n),ok=x=>!x.has||q==null||pConv(q,u,x.u)!=null;let p=P[pid];
   if(!(p&&ok(p))){const m=Object.entries(P).find(([i,x])=>pnm(x.n)===a&&ok(x));if(m){pid=m[0];p=m[1]}else if(p){pid=sid(key({n,u}))+(P[sid(key({n,u}))]?'_2':'');p=P[pid]}}
   const add=q==null?0:(p&&p.has?(pConv(q,u,p.u)||0):q);
@@ -335,13 +344,13 @@ async function pTake(pid,pq){const p=P[pid];if(!p)return;const nq=(p.q||0)-(pq||
 // Ask how much was bought when something without an amount is ticked (one question at a time)
 let PKQ=[];
 function pkQ(id,n,pid){const vis=$('#md').style.display==='flex';if(!(vis&&$('#pkv')))PKQ=[];PKQ=PKQ.filter(o=>o.id!==id);PKQ.push({id,n,pid});if(!vis)pkShow(1)}
-function pkChips(n){const c=cat(n);if(/\b(pods?|capsules?|tea ?bags?|sachets?)\b/i.test(n))return ['10','16','20','40','50','100'];if(/\b(coffee|tea)\b/i.test(n))return ['200 g','250 g','500 g','1 kg','100'];return c==='Fruit & veg'?['1','2','3','6','500 g','1 kg']:c==='Dairy & eggs'?['1 l','2 l','3 l','6','12','500 g']:/Baking|Pasta|Tins/.test(c)?['1','400 g','500 g','1 kg','1.5 kg','5 kg']:c==='Drinks'?['1','6','1 l','1.5 l','2 l']:['1','2','500 g','1 kg']}
+function pkChips(n){const c=cat(n);if(/\b(pods?|capsules?|tea ?bags?|sachets?)\b/i.test(n))return ['10','16','20','40','50','100'];if(/\b(coffee|tea)\b/i.test(n))return ['1 packet','200 g','250 g','500 g','1 kg','100'];if(/\b(popcorn|yeast|porridge|hot chocolate|gravy|miso|soup mix|noodles?)\b/i.test(n))return ['1 packet','3 sachets','6 sachets','1','500 g'];return c==='Fruit & veg'?['1','2','3','6','500 g','1 kg']:c==='Dairy & eggs'?['1 l','2 l','3 l','6','12','500 g']:/Baking|Pasta|Tins/.test(c)?['1','1 packet','400 g','500 g','1 kg','1.5 kg','5 kg']:c==='Drinks'?['1','6','1 l','1.5 l','2 l']:['1','2','1 packet','500 g','1 kg']}
 function pkShow(fresh){if(!fresh)PKQ=PKQ.filter(o=>C[o.id]&&C[o.id].on);const o=PKQ[0];if(!o)return;
-  $('#md').innerHTML=`<div class="card" style="max-width:340px;width:100%"><b>${esc(o.n.charAt(0).toUpperCase()+o.n.slice(1))}: how much did you get?</b><p class="m">So cooking can take it off the pantry. A number on its own counts items, like 6 eggs.</p><div style="display:flex;flex-wrap:wrap;gap:6px;margin:6px 0">${pkChips(o.n).map(s=>`<button class="b" style="margin:0;padding:6px 12px" data-a="pkch">${s}</button>`).join('')}</div><input id="pkv" placeholder="e.g. 1.5 kg or 6"><label class="m" style="display:flex;gap:8px;align-items:center;margin:2px 0 10px"><input type="checkbox" id="pkr" checked style="width:auto;margin:0">Use this every time I tick ${esc(o.n)}</label><button class="b p" data-a="pkok">Save</button><button class="b" data-a="pkno">Skip</button><button class="b" data-a="pknv">Don’t ask for ${esc(o.n)}</button></div>`;
+  $('#md').innerHTML=`<div class="card" style="max-width:340px;width:100%"><b>${esc(o.n.charAt(0).toUpperCase()+o.n.slice(1))}: how much did you get?</b><p class="m">So cooking can take it off the pantry. A number on its own counts items, like 6 eggs.</p><div style="display:flex;flex-wrap:wrap;gap:6px;margin:6px 0">${pkChips(o.n).map(s=>`<button class="b" style="margin:0;padding:6px 12px" data-a="pkch">${s}</button>`).join('')}</div><input id="pkv" placeholder="e.g. 1.5 kg, 6 or 3 sachets"><div class="m">Counted in</div><div style="display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 8px">${['packet','sachet','bag','box','jar','bottle'].map(u=>`<button class="b" style="margin:0;padding:6px 10px;font-size:13px" data-a="pkun" data-id="${u}">${PU[u]}</button>`).join('')}</div><label class="m" style="display:flex;gap:8px;align-items:center;margin:2px 0 10px"><input type="checkbox" id="pkr" checked style="width:auto;margin:0">Use this every time I tick ${esc(o.n)}</label><button class="b p" data-a="pkok">Save</button><button class="b" data-a="pkno">Skip</button><button class="b" data-a="pknv">Don’t ask for ${esc(o.n)}</button></div>`;
   $('#md').style.display='flex'}
 async function pkDone(how){
   const o=PKQ[0];if(!o){$('#md').style.display='none';return}
-  if(how==='ok'){const v=amtP($('#pkv').value);if(!v){const i=$('#pkv');i.value='';i.placeholder='Type an amount, like 1.5 kg or 6';i.focus();return}
+  if(how==='ok'){const v=amtP($('#pkv').value);if(!v){const i=$('#pkv');i.value='';i.placeholder='Type an amount, like 1.5 kg, 6 or 3 sachets';i.focus();return}
     const rem=$('#pkr').checked;PKQ.shift();$('#md').style.display='none';
     const c=C[o.id];if(c&&c.on&&!c.np){const r=await pPut(o.n,v.q,v.u,c.pid||o.pid);await db.doc('checks/'+o.id).set(Object.assign({},c,{pid:r.pid,pq:(c.pq||0)+r.pq}))}
     if(rem)await packSet(o.n,{q:v.q,u:v.u});
@@ -417,7 +426,7 @@ function geoD(a,b){const r=Math.PI/180,dl=(b.lat-a.lat)*r,dn=(b.lng-a.lng)*r,x=M
 function entAmt(e){const v=amtP(e.qty);if(v)return{n:e.name,q:v.q,u:v.u};if(e.qty)return null;const p=parseIng(String(e.name||''));return p.q!=null&&p.n?{n:p.n,q:p.q,u:p.u}:null}
 // take an amount off the matching pantry item; returns what happened, with an undo
 async function pTake1(n,q,u){const id=pMatch(n),p=id&&P[id];if(!p||!p.has)return{miss:n};
-  const amt=pConvX(q,u||'',p.u);if(amt==null)return{miss:n};
+  const amt=pConvT(pConvX,q,u||'',n,p.u);if(amt==null)return{miss:n};
   const prev=Object.assign({},P[id]),nq=Math.round((p.q-amt)*1000)/1000;let x=null;
   if(nq<=0.001)x=await pantryOut(id,prev);else await db.doc('pantry/'+id).set(Object.assign({},p,{q:nq}));
   return{t:{id,n:p.n,u:p.u,q:Math.round(amt*1000)/1000},undo:()=>{db.doc('pantry/'+id).set(prev);if(x)db.doc('extras/'+x).delete()},msg:qn(Math.round(q*1000)/1000,p.n,u)+(nq>0.001?' ('+amtS(nq,p.u)+' left)':' (the last, added to '+pList().name+')')}}
@@ -477,13 +486,13 @@ function pantryEd(id){const p=P[id];if(!p)return;
   $('#md').innerHTML=`<div class="card" style="max-width:340px;width:100%"><b>Edit pantry item</b><p class="m" style="margin:8px 0 2px">How much you have (leave empty if you don’t know)</p><input id="pea" value="${p.has?esc(amtS(p.q,p.u)):''}" placeholder="e.g. 1.2 kg or 6"><p class="m" style="margin:8px 0 2px">Name</p><input id="pen" value="${esc(p.n)}"><p class="m" id="pem" style="margin:0 0 6px"></p><button class="b p" data-a="pesv" data-id="${esc(id)}">Save</button><button class="b" data-a="tx">Cancel</button></div>`;
   $('#md').style.display='flex';setTimeout(()=>{const i=$('#pea');if(i){i.focus();i.select()}},50)}
 async function pantryEdSave(id){const p=P[id];if(!p)return;const t=$('#pea').value.trim(),n=$('#pen').value.trim()||p.n,v=t?amtP(t):null;
-  if(t&&!v){$('#pem').textContent='Type an amount like 1.2 kg, 500 g, 2 l or 6.';return}
+  if(t&&!v){$('#pem').textContent='Type an amount like 1.2 kg, 500 g, 6 or 3 sachets.';return}
   $('#md').style.display='none';const snap=Object.assign({},p);
   await db.doc('pantry/'+id).set({n,u:v?v.u:p.u,has:!!v,q:v?v.q:0});
   showUndo('',()=>db.doc('pantry/'+id).set(snap),'Changed '+n+(v?' to '+amtS(v.q,v.u):''))}
 function pantryDel(id){const it=P[id];if(!it)return;const snap=Object.assign({},it);db.doc('pantry/'+id).delete();showUndo('',()=>db.doc('pantry/'+id).set(snap),'Removed '+snap.n+' from the pantry');R(true)}
 async function pantryAdd(text){
-  const p=parseIng(text);if(!p.n)return;const id=sid(key(p)),o=P[id];
+  const p=parseIng(text);if(!p.n)return;const sp=p.q!=null&&!p.u&&!P[sid(key(p))]&&puSplit(p.n);if(sp){await pPut(sp.n,p.q,sp.u,sid(key(sp)));return}const id=sid(key(p)),o=P[id];
   await db.doc('pantry/'+id).set({n:p.n,u:p.u,has:!!(p.q!=null||(o&&o.has)),q:((o&&o.q)||0)+(p.q||0)});
 }
 
@@ -1597,7 +1606,7 @@ function pantryV(){
   if(pord)return ordV();
   if(prm)return prmV();
   let ps=Object.entries(P).sort((a,b)=>a[1].n.localeCompare(b[1].n));
-  const sq=pq.trim()?(parseIng(pq).n||pq).trim().toLowerCase():'';
+  const sq=pq.trim()?((/^\s*\d/.test(pq)&&puSplit(parseIng(pq).n)||parseIng(pq)).n||pq).trim().toLowerCase():'';
   if(sq&&ps.length){ps=ps.filter(([id,i])=>i.n.toLowerCase().includes(sq)||pnm(i.n).includes(pnm(sq)));
     if(!ps.length)return `<div class="card"><p class="m" style="margin:0">No “${esc(pq.trim())}” in the pantry. Tap + to add it.</p></div>`}
   if(!ps.length)return '<div class="card"><p class="m">Pantry is empty. Tick items on your shopping list and they appear here, or tap + with nothing typed to paste a Pak’nSave order.</p></div>';
@@ -2056,6 +2065,7 @@ document.addEventListener('click',async e=>{
     if(!f||!n||!(q>0)){$('#pume').textContent='Fill in the food, the amount and the pantry item.';return}
     $('#md').style.display='none';const rules=puRules().slice(),nr={f,n,q,u,am,at};if(id!==''&&id!=null&&rules[+id])rules[+id]=nr;else rules.push(nr);if(at&&!puse()[at])await puSetHome({rules},at);else await puSave({rules})}
   else if(a==='pkch'){const i=$('#pkv');if(i)i.value=b.textContent;return}
+  else if(a==='pkun'){const i=$('#pkv');if(i){const m=i.value.trim().match(/^[\d.\/½¼¾ ]+/),n=m?m[0].trim():'1';i.value=n+' '+uS(qty(n),id)}return}
   else if(a==='pkok'){await pkDone('ok');return}
   else if(a==='pkno'){await pkDone('no');return}
   else if(a==='pknv'){await pkDone('nv');return}
