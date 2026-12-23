@@ -748,7 +748,7 @@ function fRefL(f){const ref=+f.ref||1,it=fItems(f);return it?f.srv:fHasG(f)&&fSr
 // where the amount starts: foods saved per 100 g (or ml) are logged by the gram, with the amount left for the user;
 // anything saved as a serving starts at 1 of it
 const f100=f=>!!f&&+f.ref===100&&/^(g|ml|grams?|mls?)$/i.test(String(f.unit||'').trim())&&!fItems(f);
-const fStart=f=>f100(f)?{amt:'',au:'one'}:{amt:'1',au:'ref'};
+const fStart=f=>f100(f)?{amt:'',au:'one',typ:false}:{amt:'1',au:'ref',typ:false}; // typ: an amount was typed by hand
 function fFac(f,amt,au){const ref=+f.ref||1,it=fItems(f);return au==='g'&&fHasG(f)?amt/+f.wg:au==='item'&&it?amt/it.n:au==='ref'?amt:amt/ref}
 function fQty(f,amt,au){const ref=+f.ref||1,r2=x=>Math.round(x*100)/100,it=fItems(f);
   if(au==='g'&&fHasG(f))return r2(amt)+' g';if(au==='item'&&it)return srvX(f.srv,amt/it.n);
@@ -1772,7 +1772,7 @@ document.addEventListener('click',async e=>{
   else if(a==='tact'){if(uid)await saveTargets(id)}
   else if(a==='fpick'){snapAf();afo.fid=id;afo.name=(DI[id]&&DI[id].name)||'';Object.assign(afo,fStart(DI[id]));afo.qf=false;afo.lk=null;afo.kcal='';FL={c:null,st:null};toTop()}
   else if(a==='fau'){snapAf();const f=DI[afo.fid];if(f&&id!==(afo.au||'ref')){const amt=qty(String(afo.amt==null?'1':afo.amt))||0,fac=fFac(f,amt,afo.au||'ref'),ref=+f.ref||1;
-    const v=fac/fPer(f,id);afo.amt=!(amt>0)?(id==='ref'||id==='item'?'1':''):String(id==='g'?Math.round(v):Math.round(v*100)/100)}afo.au=id}
+    const v=fac/fPer(f,id);afo.amt=!afo.typ?(id==='one'&&f100(f)?'':'1'):!(amt>0)?(id==='ref'||id==='item'?'1':''):String(id==='g'?Math.round(v):Math.round(v*100)/100)}afo.au=id}
   else if(a==='mpick'){snapAf();afo.mid=id}
   else if(a==='mdel'){const m=DI[id]||{};$('#md').innerHTML=`<div class="card" style="max-width:320px;width:100%"><b>Delete this saved meal?</b><p class="m">“${esc(m.name)}” will be removed from your saved meals. Meals already in your diary are not affected.</p><button class="b p" style="background:#b91c1c;border-color:#b91c1c" data-a="mdelgo" data-id="${id}">Delete</button><button class="b" data-a="tx">Cancel</button></div>`;$('#md').style.display='flex'}
   else if(a==='mdelgo'){db.doc('data/users/'+uid+'/'+id).delete();if(afo&&afo.mid===id)afo.mid=null;$('#md').style.display='none'}
@@ -2329,7 +2329,7 @@ document.addEventListener('touchcancel',()=>swEnd(false));
 })();
 document.addEventListener('input',e=>{
   if(e.target.id!=='afam'||!afo)return;const f=DI[afo.fid];if(!f||f.k!=='food')return;
-  afo.amt=e.target.value;const au=afo.au||'ref',amt=qty(String(afo.amt))||0,fac=fFac(f,amt,au);
+  afo.amt=e.target.value;afo.typ=!!afo.amt.trim();const au=afo.au||'ref',amt=qty(String(afo.amt))||0,fac=fFac(f,amt,au);
   const n=$('#afnut');if(n)n.textContent=`${rn((+f.kcal||0)*fac)} kcal · Carbs ${rn((+f.c||0)*fac)} g · Fat ${rn((+f.f||0)*fac)} g · Protein ${rn((+f.p||0)*fac)} g`;
   const qq=$('#afqty');if(qq)qq.textContent='= '+fQty(f,amt,au);
 });
