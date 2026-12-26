@@ -94,6 +94,12 @@ html.un .fab{transform:translateY(-58px)}
 .bar i{display:block;height:100%}
 .dchip{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 0;border:1px solid var(--bd);background:var(--card);color:var(--fg);border-radius:10px;font:inherit;font-size:12px;margin:0;min-width:0}
 .dchip b{font-size:16px}
+.dline{display:flex;align-items:center;gap:8px;min-height:34px;padding-bottom:6px}
+.dpk{position:relative;display:inline-flex;align-items:center;gap:6px;flex:none;padding:6px 0;color:var(--mut);font-size:14px;border-radius:6px}
+.dpk.off{color:var(--ac);font-weight:600}
+.dpk svg{flex:none}
+.dpk input{position:absolute;inset:0;width:100%;height:100%;min-width:0;margin:0;padding:0;border:0;opacity:0;font-size:16px;cursor:pointer;-webkit-appearance:none;appearance:none}
+.dpk:focus-within{outline:2px solid var(--ac);outline-offset:2px}
 .dchip.on{background:var(--ac);color:#fff;border-color:var(--ac)}
 .dchip.today:not(.on){border-color:var(--ac)}
 .pickd{border-color:var(--ac)}
@@ -506,6 +512,7 @@ let lastV=null,rSoonT=0;
 // several collections arrive together at startup: draw once for all of them
 function rSoon(){if(!rSoonT)rSoonT=setTimeout(()=>{rSoonT=0;R()},16)}
 function R(force){
+  if(!force&&tab==='week'&&dview===null&&document.activeElement.id==='dpick'&&db&&uid){dpLive(document.activeElement);return}
   if(!force&&((edit&&!nc)||(/INPUT|TEXTAREA/.test(document.activeElement.tagName)&&!/^(xa|pa)$/.test(document.activeElement.id))))return;
   const bh=addbar()+((db&&tab==='recipes'&&!edit&&!vw&&!impm&&!pick&&!rch&&!sl)?`${rsd?'<div class="sd"><button data-a="rnew">Type in recipe</button><button data-a="rpaste">Paste a recipe</button><button data-a="rweb">From a website</button><button data-a="rpap">From Paprika</button></div>':''}<div class="addbar"><span class="srch"><input id="q" placeholder="Search recipes" value="${esc(q)}"><button type="button" class="sx" data-a="sclr" aria-label="Clear search"><svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></span><button data-a="rmenu" aria-label="Add recipe"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button></div>`:'');
   const nh='<div class="tb">'+[['recipes','Recipes'],['shop','Shop'],['week','Diary'],['pantry','Pantry'],['imp','More']]
@@ -727,6 +734,28 @@ function dstrip(){
   return `<div style="display:flex;align-items:center;gap:4px;margin:12px 0 8px"><button class="b" style="margin:0;padding:8px 10px" data-a="dwk" data-id="-7" aria-label="Previous week">‹</button>${days.map((x,i)=>`<button class="dchip${x===ddate?' on':''}${x===td?' today':''}" data-a="dsel" data-id="${x}"><span>${L[i]}</span><b>${+x.slice(8)}</b></button>`).join('')}<button class="b" style="margin:0;padding:8px 10px" data-a="dwk" data-id="7" aria-label="Next week">›</button></div>`;
 }
 let dmeal='b';
+// ---- Date picker: the phone's own picker, in a see-through date box over the label ----
+function dpLab(short){const d=pdate(ddate),n=new Date(),o={weekday:short?'short':'long',day:'numeric',month:short?'short':'long'};if(d.getFullYear()!==n.getFullYear())o.year='numeric';return short&&ddate===ymd(n)?'Today':d.toLocaleDateString(undefined,o)}
+function dpk(short){return `<span class="dpk${ddate===ymd(new Date())?'':' off'}"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg><span class="dpl">${esc(dpLab(short))}</span><input type="date" id="dpick" value="${ddate}" aria-label="Choose date"></span>`}
+function dline(){const td=ymd(new Date());return `<div class="dline">${dpk()}<span class="m" style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(dmsg)}</span>${ddate===td?'':`<button class="b" style="margin:0;padding:5px 12px;font-size:13px;flex:none" data-a="dsel" data-id="${td}">Today</button>`}</div>`}
+// The picker can send a new date on every tap while it is open, and replacing its box would close it.
+// So the box stays where it is and everything around it is redrawn.
+function dpSet(i){
+  ddate=i.value||ymd(new Date());if(afo)snapAf();dpLive(i)}
+function dpLive(i){
+  const h=(err?'<p class="m">'+esc(err)+'</p>':'')+week(),t=document.createElement('template');if(h===lastV)return;t.innerHTML=h;
+  const op=i.closest('.dpk'),np=t.content.querySelector('.dpk');if(!op||!np){R(true);return}
+  op.className=np.className;op.querySelector('.dpl').textContent=np.querySelector('.dpl').textContent;
+  const around=(o,n)=>{while(o.previousSibling)o.previousSibling.remove();while(o.nextSibling)o.nextSibling.remove();
+    while(n.previousSibling)o.before(n.parentNode.firstChild);while(n.nextSibling)o.parentNode.append(n.nextSibling)};
+  const od=op.closest('.dhd'),nd=np.closest('.dhd');
+  if(od&&nd){around(op,np);around(op.parentNode,np.parentNode);around(od,nd)}
+  lastV=h;
+}
+document.addEventListener('change',e=>{if(e.target.id==='dpick')dpSet(e.target)});
+document.addEventListener('click',e=>{if(e.target.id==='dpick'&&e.target.showPicker&&matchMedia('(hover:hover)').matches){try{e.target.showPicker()}catch(x){}}});
+// show anything that arrived while the picker was open (late enough not to swallow the tap that closed it)
+document.addEventListener('focusout',e=>{if(e.target.id==='dpick')setTimeout(()=>R(),400)});
 function planName(){const a=(DI.targets||{}).active||'maint';return (TSETS.find(x=>x[0]===a)||TSETS[1])[1]}
 const STOK=v=>/^(recipes|shop|week|pantry|imp)$/.test(v||'');
 function startPref(){const p=(DI.prefs||{}).start;if(STOK(p))return p;try{const v=localStorage.getItem('rbstart');return STOK(v)?v:'recipes'}catch(e){return 'recipes'}}
@@ -1319,7 +1348,7 @@ function addVn(){
   const md=[['quick','Food'],['meals','Meals'],['recipe','Recipe']];
   const tick=act=>`<button class="pl" style="float:right;width:38px;height:38px;margin:0 0 6px 10px" data-a="${act}" aria-label="Add to ${esc(ml)}">${a.busy&&a.mode==='recipe'?'…':CHKI}</button>`;
   const errp=a.err?`<p class="m">${esc(a.err)}</p>`:'';
-  let h=`<button class="b" data-a="afback">← Back</button><div style="display:flex;align-items:center;gap:10px;margin:10px 0 8px"><h2 style="margin:0;flex:1">Add food</h2><select id="afm" aria-label="Meal" style="width:auto;max-width:56%;margin:0;padding:8px 10px">${M6.map(([k,l])=>`<option value="${k}"${k===a.meal?' selected':''}>${l}</option>`).join('')}</select></div><div style="display:flex;gap:6px;margin:0 0 10px">${md.map(([k,l])=>`<button class="b${a.mode===k?' p':''}" data-a="afmode" data-id="${k}" style="margin:0;flex:1;padding:8px 2px;font-size:13px">${l}</button>`).join('')}</div>`;
+  let h=`<div style="display:flex;align-items:center;justify-content:space-between;gap:10px"><button class="b" data-a="afback">← Back</button>${dpk(true)}</div><div style="display:flex;align-items:center;gap:10px;margin:10px 0 8px"><h2 style="margin:0;flex:1">Add food</h2><select id="afm" aria-label="Meal" style="width:auto;max-width:56%;margin:0;padding:8px 10px">${M6.map(([k,l])=>`<option value="${k}"${k===a.meal?' selected':''}>${l}</option>`).join('')}</select></div><div style="display:flex;gap:6px;margin:0 0 10px">${md.map(([k,l])=>`<button class="b${a.mode===k?' p':''}" data-a="afmode" data-id="${k}" style="margin:0;flex:1;padding:8px 2px;font-size:13px">${l}</button>`).join('')}</div>`;
   if(a.mode==='quick'){
     const rec=recentFoods();
     h+=`<div style="display:flex;gap:8px;align-items:center"><div class="srch" style="flex:1;min-width:0"><input id="afn" placeholder="Search foods, or type what you ate" value="${esc(a.name)}" >${SXB}<span id="afnq" style="position:absolute;left:11px;top:4px;bottom:8px;display:none;align-items:center;pointer-events:none;color:var(--mut);white-space:pre">· ${esc(a.lk&&a.lk.q||'')}</span></div><button class="b" style="margin:0;flex:none;white-space:nowrap" data-a="qnew">+ Food</button></div><div style="display:flex;gap:8px;margin-top:6px"><button class="b" style="margin:0;flex:1" data-a="bcscan" data-c="q">Scan barcode</button><button class="b" style="margin:0;flex:1" data-a="lbpaste" data-c="q">Paste label</button></div><div id="aflr">${flBox('q')}</div>`;
@@ -1356,7 +1385,7 @@ function diaryV(){
   if(!uid)return '<p class="m">The diary is private to you and needs you to be signed in. It isn’t available right now.</p>';
   if(dview==='add'&&afo)return addV();
   if(dview==='meal')return dayV();
-  return `<div class="dhd">`+dsumCard(ddate)+dstrip()+`<p class="m" style="margin:2px 0 0;padding-bottom:8px">${esc(dlabel(ddate))}${dmsg?' · '+esc(dmsg):''}</p></div>`+M6.map(([k,l])=>{const es=dents(ddate,k);if(!es.length)return `<div class="card rc swr mty" data-swr="meal" data-a="dopen" data-id="${k}"><b>${l}</b><button class="pl sm" data-a="dadd" data-id="${k}" aria-label="Add food">${PLUSI}</button></div>`;return `<div class="card rc swr mfl" data-swr="meal" data-a="dopen" data-id="${k}"><div class="mhd"><b>${l}</b><button class="pl sm" data-a="dadd" data-id="${k}" aria-label="Add food">${PLUSI}</button></div><div class="m" style="font-size:12px;margin-top:0">${es.length?esc(msum(dsum(es))):''}</div><div class="m" style="margin-top:6px;font-size:13px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden">${es.length?es.map(e=>esc(e.name)).join(', '):'Nothing added'}</div></div>`}).join('');
+  return `<div class="dhd">`+dsumCard(ddate)+dstrip()+dline()+'</div>'+M6.map(([k,l])=>{const es=dents(ddate,k);if(!es.length)return `<div class="card rc swr mty" data-swr="meal" data-a="dopen" data-id="${k}"><b>${l}</b><button class="pl sm" data-a="dadd" data-id="${k}" aria-label="Add food">${PLUSI}</button></div>`;return `<div class="card rc swr mfl" data-swr="meal" data-a="dopen" data-id="${k}"><div class="mhd"><b>${l}</b><button class="pl sm" data-a="dadd" data-id="${k}" aria-label="Add food">${PLUSI}</button></div><div class="m" style="font-size:12px;margin-top:0">${es.length?esc(msum(dsum(es))):''}</div><div class="m" style="margin-top:6px;font-size:13px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden">${es.length?es.map(e=>esc(e.name)).join(', '):'Nothing added'}</div></div>`}).join('');
 }
 function recFood(e){if(e.fid&&DI[e.fid]&&DI[e.fid].k==='food')return e.fid;const n=(e.name||'').trim().toLowerCase(),b=(e.brand||'').trim().toLowerCase();if(!n)return null;const fs=Object.entries(DI).filter(([i,f])=>f.k==='food'&&(f.name||'').trim().toLowerCase()===n);const m=fs.find(([i,f])=>(f.brand||'').trim().toLowerCase()===b)||fs[0];return m?m[0]:null}
 function recentFoods(){const seen=new Set(),out=[];for(const e of Object.entries(DI).filter(([i,e])=>e.k==='e'&&!e.rid).map(([i,e])=>Object.assign({id:i},e)).sort((a,b)=>(b.t||0)-(a.t||0))){const k=(e.name||'').toLowerCase();if(seen.has(k))continue;seen.add(k);out.push(e);if(out.length>=8)break}return out}
