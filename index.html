@@ -1042,7 +1042,8 @@ function fdFill(c,d,src,ch){
 function fdTop(c){if(c==='q')toTop();else setTimeout(()=>{const k=$('#md>.card');if(k)k.scrollTop=0},30)}
 function flShow(c){const b=$('#'+FLID[c].box);if(b)b.innerHTML=flBox(c)}
 async function flLook(c){
-  c=c||'f';const q=(($('#'+FLID[c].nm)||{}).value||'').trim();FL.c=c;
+  c=c||'f';if(c==='q'&&FL.st==='pick'&&FL.typed&&afo){const n=$('#afn');if(n){afo.name=n.value=FL.typed;afnQ()}}
+  const q=(($('#'+FLID[c].nm)||{}).value||'').trim();FL.c=c;
   if(!q){FL.st='msg';FL.txt='Type a food name first, like “carrot” or “kumara”.';flShow(c);return}
   if(c==='q'){FL={c,st:'hits',q,txt:'',wait:true};flHits=[]}else{FL.st='msg';FL.txt='Searching…'}flShow(c);
   try{await foodDB()}catch(e){FL.wait=false;FL.txt='Couldn’t load the food list. Check your connection and try again.';flShow(c);return}
@@ -1055,7 +1056,10 @@ function flUnit(desc,name){
   if(/^(extra small|small|medium|large|extra large|jumbo)$/i.test(u)){let n=name.split(',')[0].toLowerCase().trim();n=n.replace(/oes$/,'o').replace(/ies$/,'y').replace(/s$/,'');u=u+' '+n}
   return u||'item';
 }
-function flPick(c,i){if(!FDB||!FDB[+i])return;if(c==='q'&&afo)afo.fid=null;FL.c=c;FL.st='pick';FL.i=+i;flShow(c)}
+function flPick(c,i){if(!FDB||!FDB[+i])return;FL.c=c;FL.st='pick';FL.i=+i;
+  // Add food: the name box takes the food's whole name; what was typed is kept for "Other matches"
+  if(c==='q'&&afo){afo.fid=null;const n=$('#afn');if(n){FL.typed=n.value;afo.name=n.value=FDB[+i][0];afnQ()}}
+  flShow(c)}
 function flFill(c,i,g,u,n){
   const r=FDB[+i];if(!r)return;g=+g||100;n=+n||1;const f=g/100,v=x=>Math.round(x*f*10)/10,ids=FLID[c];
   const set=(id,x)=>{const e=$('#'+id);if(e)e.value=x};
@@ -1066,10 +1070,7 @@ function flFill(c,i,g,u,n){
     if(u==='g'){set('fam',g);set('fun','g');set('fwg','')}else{set('fam',n);set('fun',u);set('fwg',g+' g')}fwgSync();
     const ku=$('#fku');if(ku)ku.value='kcal';
   }else{
-    const nm=$('#afn');let t=(nm&&nm.value||'').trim();
-    if(afo&&afo.lk&&afo.lk.nm&&t.indexOf(afo.lk.nm+', ')===0)t=afo.lk.nm;
-    if(!t)t=r[0].split(',')[0];
-    const base=/\d/.test(t)?null:t;set('afn',t);
+    const t=r[0],base=/\d/.test(t)?null:t;set('afn',t);
     if(afo){Object.assign(afo,{fid:null,name:t,kcal:kc,c:v(r[2]),f:v(r[3]),p:v(r[4]),lk:Object.assign({i:+i,g,nm:base,q:per},lk0||{})})}
   }
   FL.st='done';FL.txt=`Filled in from ${isNZ(r)?'the NZ Food Composition Database':'USDA'} “${esc(r[0])}” for ${esc(per)}. Check and change anything before ${c==='q'?'adding':'saving'}.`;if(c==='q'&&afo)R(true);else flShow(c);
