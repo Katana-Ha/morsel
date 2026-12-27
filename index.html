@@ -1669,7 +1669,7 @@ function pantryV(){
   const tip='<p class="m" style="font-size:12px;margin:4px 2px 0">Tap Out when something runs out: it’s added to your shopping list. Tap an item to change its amount. Swipe left to remove it without adding it. Cooking a recipe takes its ingredients off. Tap + with nothing typed to paste a Pak’nSave order.</p>';
   const mk=sq?'':'<button class="b" style="margin:0 0 4px" data-a="prmopen">Recipe from pantry</button>';
   const row=([id,i])=>`<div class="row pr swd" data-sw="pantry" data-id="${id}"><span data-a="ped" data-id="${id}" style="flex:1;cursor:pointer">${esc(fmt(i))}</span><button class="b" data-a="pout" data-id="${id}">Out</button></div>`;
-  return mk+ORD.filter(c=>ps.some(([id,i])=>cat(i.n)===c)).map(c=>`<h3 style="margin:14px 0 6px;font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)">${esc(c)}</h3><div class="card">${ps.filter(([id,i])=>cat(i.n)===c).map(row).join('')}</div>`).join('')+(sq?`<p class="m" style="font-size:12px;margin:8px 2px 0">Tap + to add “${esc(pq.trim())}” to the pantry.</p>`:tip);
+  return mk+ORD.filter(c=>ps.some(([id,i])=>cat(i.n)===c)).map(c=>`<section><h3 class="ash">${esc(c)}</h3><div class="card">${ps.filter(([id,i])=>cat(i.n)===c).map(row).join('')}</div></section>`).join('')+(sq?`<p class="m" style="font-size:12px;margin:8px 2px 0">Tap + to add “${esc(pq.trim())}” to the pantry.</p>`:tip);
 }
 function pantryV0(){
   const ps=Object.entries(P).sort((a,b)=>a[1].n.localeCompare(b[1].n));
