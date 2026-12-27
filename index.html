@@ -59,7 +59,7 @@ html,body{height:100%;overflow:hidden;overscroll-behavior:none}
 .swd{position:relative;touch-action:pan-y}
 .swd::after{content:'Delete';display:none;position:absolute;top:0;bottom:0;right:-110px;width:110px;background:#b91c1c;color:#fff;align-items:center;justify-content:center;font-size:14px;border-radius:12px}
 .swd.on::after{display:flex}
-/* Shop rows: a short swipe leaves a round delete button to tap, a long one stretches it and deletes */
+/* Shop, pantry and diary rows: a short swipe leaves a round delete button to tap, a long one stretches it and deletes */
 .shc{overflow:hidden}
 .shc .row{min-height:44px;box-sizing:border-box}
 .shc .swd::after{display:none}
@@ -67,8 +67,6 @@ html,body{height:100%;overflow:hidden;overscroll-behavior:none}
 .sdl svg{flex:none;width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
 .sdl span{display:none}.sdl.go span{display:inline}
 .swe{position:relative;touch-action:pan-y}
-.swe::after{content:'Delete';display:none;position:absolute;top:0;bottom:0;right:-110px;width:110px;background:#b91c1c;color:#fff;align-items:center;justify-content:center;font-size:14px;border-radius:12px}
-.swe.on::after{display:flex}
 .fab{position:fixed;right:max(18px,calc(50vw - 302px));bottom:calc(env(safe-area-inset-bottom,0px) + 82px);z-index:14;width:56px;height:56px;box-shadow:0 4px 14px rgba(0,0,0,.25);transition:transform .2s}
 .fab svg{width:26px;height:26px}
 html.un .fab{transform:translateY(-58px)}
@@ -1310,7 +1308,7 @@ function openFood(id,preName){
 function dayVn(){
   const k=dmeal,l=(M6.find(m=>m[0]===k)||M6[0])[1],es=dents(ddate,k);
   const row=e=>`<div class="row pr swe" data-sw="entry" data-id="${e.id}" style="align-items:flex-start"><div data-a="eopen" data-id="${e.id}" style="flex:1;min-width:0;cursor:pointer"><div>${esc(e.name)}${brandOf(e)?`<span class="br" style="font-size:11px;color:var(--ac);margin-left:6px;font-weight:500">${esc(brandOf(e))}</span>`:''}${e.qty?` <span class="m">· ${esc(e.qty)}</span>`:''}</div><div class="m" style="font-size:12px">Carbs ${rn(e.c)} g · Fat ${rn(e.f)} g · Protein ${rn(e.p)} g</div></div><span class="m" style="flex:none;white-space:nowrap">${rn(e.kcal)} kcal</span><button class="b" data-a="dedel" data-id="${e.id}" aria-label="Remove">✕</button></div>`;
-  return `<button class="b" data-a="dback">← Back</button><div style="display:flex;align-items:center;justify-content:space-between;margin:12px 0 2px"><h2 style="margin:0">${l}</h2></div><div class="m">${esc(dlabel(ddate))}</div><div class="m" style="font-size:12px;margin:2px 0 10px">${esc(msum(dsum(es)))}</div><div class="card">${es.length?es.map(row).join(''):'<p class="m" style="margin:0">Nothing added.</p>'}</div>${es.length?'<button class="b" data-a="msave">Save as meal</button>':''}<button class="pl fab" data-a="dadd" data-id="${k}" data-from="meal" aria-label="Add food to ${esc(l)}">${PLUSI}</button>`;
+  return `<button class="b" data-a="dback">← Back</button><div style="display:flex;align-items:center;justify-content:space-between;margin:12px 0 2px"><h2 style="margin:0">${l}</h2></div><div class="m">${esc(dlabel(ddate))}</div><div class="m" style="font-size:12px;margin:2px 0 10px">${esc(msum(dsum(es)))}</div><div class="card shc">${es.length?es.map(row).join(''):'<p class="m" style="margin:0">Nothing added.</p>'}</div>${es.length?'<button class="b" data-a="msave">Save as meal</button>':''}<button class="pl fab" data-a="dadd" data-id="${k}" data-from="meal" aria-label="Add food to ${esc(l)}">${PLUSI}</button>`;
 }
 function toTop(){setTimeout(()=>{const s=$('#sc');if(s)s.scrollTop=0},30)}
 let lastVK='';
@@ -1686,7 +1684,7 @@ function pantryV(){
   const tip='<p class="m" style="font-size:12px;margin:4px 2px 0">Tap Out when something runs out: it’s added to your shopping list. Tap an item to change its amount. Swipe left to remove it without adding it. Cooking a recipe takes its ingredients off. Tap + with nothing typed to paste a Pak’nSave order.</p>';
   const mk=sq?'':'<button class="b" style="margin:0 0 4px" data-a="prmopen">Recipe from pantry</button>';
   const row=([id,i])=>`<div class="row pr swd" data-sw="pantry" data-id="${id}"><span data-a="ped" data-id="${id}" style="flex:1;cursor:pointer">${esc(fmt(i))}</span><button class="b" data-a="pout" data-id="${id}">Out</button></div>`;
-  return mk+ORD.filter(c=>ps.some(([id,i])=>cat(i.n)===c)).map(c=>`<section><h3 class="ash">${esc(c)}</h3><div class="card">${ps.filter(([id,i])=>cat(i.n)===c).map(row).join('')}</div></section>`).join('')+(sq?`<p class="m" style="font-size:12px;margin:8px 2px 0">Tap + to add “${esc(pq.trim())}” to the pantry.</p>`:tip);
+  return mk+ORD.filter(c=>ps.some(([id,i])=>cat(i.n)===c)).map(c=>`<section><h3 class="ash">${esc(c)}</h3><div class="card shc">${ps.filter(([id,i])=>cat(i.n)===c).map(row).join('')}</div></section>`).join('')+(sq?`<p class="m" style="font-size:12px;margin:8px 2px 0">Tap + to add “${esc(pq.trim())}” to the pantry.</p>`:tip);
 }
 function pantryV0(){
   const ps=Object.entries(P).sort((a,b)=>a[1].n.localeCompare(b[1].n));
@@ -1973,7 +1971,7 @@ document.addEventListener('click',async e=>{
       setTimeout(()=>{dmsg='';R()},2500);
     }
   }
-  else if(a==='dedel')delEntry(id);
+  else if(a==='dedel'){$('#md').style.display='none';swO=null;delEntry(id)}
   else if(a==='undo'){undoDel();return}
   else if(a==='tsv'){
     if(uid){const k=+$('#tk').value||2000,c=+$('#tc').value||0,f=+$('#tf').value||0,p=+$('#tp').value||0;await db.doc('data/users/'+uid+'/targets').set({k:'targets',kcal:k,c,f,p});msg=(c+f+p===100)?'Saved.':'Saved. The percentages add up to '+(c+f+p)+', not 100.'}
@@ -2166,6 +2164,7 @@ document.addEventListener('click',async e=>{
   else if(a==='cook'){cookIt(id,mult,false);return}
   else if(a==='ckyes'){$('#md').style.display='none';cookIt(id,1,false);return}
   else if(a==='xadd'){const i=$('#xa'),v=i.value.trim();if(v){xAdd(v);i.value='';i.focus()}else sdOpen=!sdOpen}
+  else if(a==='pswd'){swO=null;pantryDel(id)}
   else if(a==='xdel'){$('#md').style.display='none';swO=null;rmU(id)}
   else if(a==='clrp')shop().filter(i=>C[i.id]).forEach(i=>rm(i.id));
   else if(a==='hurl'){
@@ -2322,10 +2321,10 @@ document.addEventListener('focusout',()=>setTimeout(fit,50));
 window.addEventListener('scroll',fit);
 let sw=null,swT=0;
 function askDel(rid){const r=RC[rid]||{};$('#md').innerHTML=`<div class="card" style="max-width:320px;width:100%"><b>Delete this recipe?</b><p class="m">“${esc(r.title)}” will be deleted for everyone using this app. This can’t be undone.</p><button class="b p" style="background:#b91c1c;border-color:#b91c1c" data-a="delgo" data-id="${rid}">Delete</button><button class="b" data-a="tx">Cancel</button></div>`;$('#md').style.display='flex'}
-// Shop rows. swO is the row left open on its round delete button.
+// Shop, pantry and diary rows. swO is the row left open on its round delete button.
 const SWR=46;let swO=null;
-function swBtn(el){let b=el.querySelector('.sdl');if(!b){b=document.createElement('button');b.className='sdl';b.dataset.a='xdel';b.dataset.id=el.dataset.id;b.setAttribute('aria-label','Delete');b.innerHTML=ic('<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/>')+'<span>Delete</span>';el.appendChild(b)}return b}
-const swFull=el=>el.offsetWidth*.5;
+function swBtn(el){let b=el.querySelector('.sdl');if(!b){b=document.createElement('button');b.className='sdl';b.dataset.a={shop:'xdel',pantry:'pswd',entry:'dedel'}[el.dataset.sw];b.dataset.id=el.dataset.id;b.setAttribute('aria-label','Delete');b.innerHTML=ic('<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/>')+'<span>Delete</span>';el.appendChild(b)}return b}
+const swFull=el=>el.offsetWidth*.42; // how far to swipe to delete without a tap
 function swDraw(el,dx,ms){
   const b=swBtn(el),w=Math.max(36,-dx-10),k=Math.min(1,-dx/SWR);
   el.style.transition=ms?`transform ${ms}ms ease-out`:'none';b.style.transition=ms?`width ${ms}ms ease-out,transform ${ms}ms,opacity ${ms}ms`:'none';
@@ -2334,13 +2333,13 @@ function swDraw(el,dx,ms){
 function swShut(el){if(!el)return;if(swO===el)swO=null;swDraw(el,0,200);setTimeout(()=>{if(swO===el||(sw&&sw.el===el))return;const b=el.querySelector('.sdl');if(b)b.remove();el.style.transition=''},220)}
 function swShop(s,act){
   const el=s.el,id=el.dataset.id;if(!el.isConnected)return; // redrawn mid-swipe
-  if(act&&-s.dx>=swFull(el)){swO=null;swDraw(el,-el.offsetWidth-24,180);setTimeout(()=>{rmU(id);R(true)},180)}
+  if(act&&-s.dx>=swFull(el)){swO=null;swDraw(el,-el.offsetWidth-24,180);setTimeout(()=>{const k=el.dataset.sw;if(k==='pantry')pantryDel(id);else if(k==='entry')delEntry(id);else{rmU(id);R(true)}},180)}
   else if(act&&-s.dx>SWR/2){swO=el;swDraw(el,-SWR,180)}
   else swShut(el)}
 // touching anywhere else closes the open row; on the list itself that touch does nothing more
 document.addEventListener('touchstart',e=>{if(!swO)return;if(!swO.isConnected){swO=null;return}if(swO.contains(e.target))return;swShut(swO);if(e.target.closest('#v'))swT=Date.now()+300},{passive:true});
 document.addEventListener('click',e=>{if(swO&&swO.isConnected&&swO.contains(e.target)&&!e.target.closest('.sdl')&&Date.now()-swT>=500){swT=Date.now();swShut(swO)}},true);
-document.addEventListener('touchstart',e=>{const el=e.target.closest('[data-sw]');if(!el||e.touches.length!==1){sw=null;return}sw={el,x:e.touches[0].clientX,y:e.touches[0].clientY,h:false,dx:0,sh:el.dataset.sw==='shop',o:swO===el}},{passive:true});
+document.addEventListener('touchstart',e=>{const el=e.target.closest('[data-sw]');if(!el||e.touches.length!==1){sw=null;return}sw={el,x:e.touches[0].clientX,y:e.touches[0].clientY,h:false,dx:0,sh:el.dataset.sw!=='recipe',o:swO===el}},{passive:true});
 document.addEventListener('touchmove',e=>{
   if(!sw)return;const t=e.touches[0],dx=t.clientX-sw.x,dy=t.clientY-sw.y;
   if(!sw.h){if(Math.abs(dy)>12&&Math.abs(dy)>Math.abs(dx)){sw=null;return}if((dx<-12||sw.o&&dx>12)&&Math.abs(dx)>Math.abs(dy)){sw.h=true;if(sw.sh){sw.x=t.clientX+(sw.o?SWR:0);return}sw.el.classList.add('on');sw.el.style.transition='none'}else return}
@@ -2352,7 +2351,7 @@ function swEnd(act){
   if(s.sh){swShop(s,act);return}
   s.el.style.transition='transform .2s';s.el.style.transform='';
   setTimeout(()=>{s.el.classList.remove('on');s.el.style.transition=''},220);
-  if(act&&s.dx<-90){const id=s.el.dataset.id;if(s.el.dataset.sw==='recipe')askDel(id);else if(s.el.dataset.sw==='entry')delEntry(id);else if(s.el.dataset.sw==='pantry')pantryDel(id)}
+  if(act&&s.dx<-90)askDel(s.el.dataset.id);
 }
 document.addEventListener('touchend',()=>swEnd(true));
 document.addEventListener('mousedown',e=>{if(e.target.closest('.sx'))e.preventDefault()});
