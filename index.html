@@ -629,7 +629,11 @@ function list(){
   const ca=rcat!=='all'&&rcDefs()[rcat]?rcat:null;
   const rs=rcs().filter(r=>(!ca||rcOf(r)===ca)&&((r.title||'')+(r.ing||'')).toLowerCase().includes(q.toLowerCase()));
   if(!rs.length)return ca&&rcs().length?'<p class="m">No recipes in this category yet. Choose it when editing a recipe.</p>':'<p class="m">No recipes yet. Add one, or use More → Import.</p>';
-  return rs.map(r=>`<div class="card rc swd" data-sw="recipe" data-a="open" data-id="${r.id}" style="display:flex;align-items:center;gap:12px">${r.img?`<img class="rimg" src="${r.img}">`:'<div class="rimg ph">🍲</div>'}<div style="flex:1;min-width:0"><b style="font-size:17px">${esc(r.title)}</b><div class="m" style="margin:4px 0 0">Serves ${esc(r.servings)}${''}</div></div><button class="pl sm" data-a="pmenu" data-id="${r.id}" aria-label="Add"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button></div>`).join('');
+  const row=r=>`<div class="card rc swd" data-sw="recipe" data-a="open" data-id="${r.id}" style="display:flex;align-items:center;gap:12px">${r.img?`<img class="rimg" src="${r.img}">`:'<div class="rimg ph">🍲</div>'}<div style="flex:1;min-width:0"><b style="font-size:17px">${esc(r.title)}</b><div class="m" style="margin:4px 0 0">Serves ${esc(r.servings)}${''}</div></div><button class="pl sm" data-a="pmenu" data-id="${r.id}" aria-label="Add"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button></div>`;
+  if(q.trim())return rs.map(row).join('');
+  // a heading for each letter; titles that start with a number or symbol go under #
+  const g={};rs.forEach(r=>{const c=((r.title||'').normalize('NFD').match(/[a-z0-9]/i)||['#'])[0].toUpperCase(),k=/[A-Z]/.test(c)?c:'#';(g[k]=g[k]||[]).push(r)});
+  return Object.keys(g).sort().map(k=>`<section><h3 class="ash">${k}</h3>${g[k].map(row).join('')}</section>`).join('');
 }
 let pick=null,psv=1,sel={},mult=1;
 const TRE=/(\d+(?:\.\d+)?)(?:\s*(?:-|–|to)\s*\d+(?:\.\d+)?)?\s*(hours?|hrs?|minutes?|mins?|seconds?|secs?)\b/gi;
