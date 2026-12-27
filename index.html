@@ -155,6 +155,11 @@ select{width:100%;padding:10px;border:1px solid var(--bd);border-radius:8px;back
 #tbar:empty{display:none}
 #tmr:not(:empty)+#tbar{margin-top:0;padding-top:4px}
 #tbar .lmn{position:absolute;left:14px;right:14px;top:52px;z-index:2;margin:0;max-height:60vh;overflow:auto;box-shadow:0 8px 32px rgba(0,0,0,.18)}
+/* suggestions under the add box */
+#tbar .shs{display:none;position:absolute;left:14px;right:14px;top:calc(100% - 2px);z-index:2;margin:0;padding:4px 0;overflow:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;box-shadow:0 8px 32px rgba(0,0,0,.18)}
+.shs .h{padding:8px 16px 2px;font-size:13px;font-weight:600;color:var(--mut)}
+.shs button{display:flex;align-items:center;gap:10px;width:100%;min-height:44px;padding:8px 16px;border:0;background:none;font:inherit;font-size:16px;color:var(--fg);text-align:left;cursor:pointer}
+.shs button .m{margin-left:auto;flex:none}
 #tbar .sd{top:100%;bottom:auto;padding:4px 0 0}
 /* More: Back and the page title stay at the top */
 .pinh{position:sticky;top:calc(env(safe-area-inset-top,0px) + var(--tmh,0px));z-index:6;background:var(--bg);margin:-12px -14px 0;padding:12px 14px 6px}
@@ -271,6 +276,52 @@ function papParse(t){const out=[],seen=new Set();
   return out}
 function setList(id){cl=id;lsOpen=false;try{localStorage.setItem('rbshopl',id)}catch(e){}}
 function xAdd(text,l){l=l||curList().id;return db.collection('extras').add(l==='main'?{text}:{text,l})}
+// ---- Suggestions while typing in Shop's add box ----
+// What's been typed onto a list before is kept in settings/shophist, one field per item: {n:name, c:times, t:last}.
+const shNorm=s=>String(s||'').toLowerCase().replace(/yogh/g,'yog').replace(/[^a-z0-9\u00c0-\u024f\s&'’-]/g,' ').replace(/\s+/g,' ').trim();
+const shKey=n=>shNorm(n).split(' ').map(w=>w.length>3?w.replace(/oes$/,'o').replace(/ies$/,'y').replace(/([^s])s$/,'$1'):w).join(' ');
+function shName(t){const p=parseIng(String(t||'')),k=p.q!=null&&!p.u&&puSplit(p.n);return((k?k.n:p.n)||'').trim()}
+function shLog(texts){
+  const up={},now=Date.now(),h=S2.shophist||{};
+  for(const t of texts){const n=shName(t);if(!n||n.length>60)continue;const k=sid(shKey(n)),o=up[k]||h[k];up[k]={n,c:((o&&o.c)||0)+1,t:now}}
+  if(!Object.keys(up).length)return;
+  S2.shophist=Object.assign({},h,up);shIx=null;
+  const d=db.doc('settings/shophist');
+  // the record only has to be made once; after that each phone changes just its own items
+  d.update(up).catch(e=>{if(e&&(e.code==='not-found'||/No document/i.test(e.message||'')))return d.set(up)}).catch(()=>{});
+}
+const SHC='apples,avocados,bacon,baking powder,baking soda,bananas,basil,beef mince,beer,beetroot,berries,biscuits,blueberries,bread,broccoli,brown sugar,burger buns,butter,cabbage,capsicum,carrots,cauliflower,celery,cereal,cheese,cherry tomatoes,chicken breast,chicken thighs,chickpeas,chilli flakes,chips,chocolate,chopped tomatoes,cling wrap,coconut milk,coffee,coriander,corn,cottage cheese,courgettes,crackers,cream,cream cheese,cucumber,cumin,curry paste,dishwash liquid,dishwasher tablets,eggs,feta,fish fillets,flour,frozen berries,frozen peas,garlic,ginger,grapes,Greek yoghurt,green beans,ham,honey,hummus,ice cream,jam,juice,kiwifruit,kumara,lamb,laundry powder,leeks,lemons,lentils,lettuce,limes,mandarins,maple syrup,mayonnaise,milk,mince,mint,mozzarella,muesli,mushrooms,mustard,noodles,nuts,oat milk,oats,olive oil,onions,oranges,paper towels,paprika,parmesan,parsley,pasta,pasta sauce,peanut butter,pears,peas,pepper,pesto,pineapple,popcorn,pork,potatoes,prawns,pumpkin,raspberries,red onion,rice,rice crackers,rubbish bags,salad,salmon,salt,sausages,shampoo,soap,sour cream,soy sauce,spaghetti,spinach,spring onions,stock,strawberries,sugar,sultanas,tea bags,tissues,tofu,toilet paper,tomato paste,tomato sauce,tomatoes,toothpaste,tortillas,tuna,vanilla,vinegar,watermelon,wine,wraps,yeast,yoghurt'.split(',');
+let shIx=null,shIxT=0;
+function shIndex(){
+  if(shIx&&Date.now()-shIxT<20000)return shIx;
+  const m={},put=(n,g,c)=>{n=String(n||'').trim();const k=shKey(n);if(!k||k.length<2||n.length>50)return;const o=m[k];if(o){o.c+=c;if(g<o.g)o.g=g;return}m[k]={n,g,c,s:shNorm(n)}};
+  Object.values(S2.shophist||{}).forEach(h=>h&&put(h.n,0,h.c||1));
+  Object.values(X).forEach(x=>put(shName(x.text),0,0));
+  Object.values(P).forEach(p=>put(p.n,0,0));
+  Object.values(LS).forEach(l=>lsItems(l).forEach(t=>put(shName(t),0,0)));
+  rcs().forEach(r=>String(r.ing||'').split('\n').forEach(l=>{if(!l.trim()||/:\s*$|\[\[/.test(l))return;put(shName(l).split(/[,(;]|\s[-–]\s/)[0],1,1)}));
+  SHC.forEach(n=>put(n,1,0));
+  shIxT=Date.now();return shIx=Object.values(m);
+}
+function shHide(){const b=document.querySelector('#tbar .shs');if(b&&b.innerHTML){b.innerHTML='';b.style.display='none'}}
+function shShow(){
+  const i=$('#xa'),b=document.querySelector('#tbar .shs');if(!i||!b)return;
+  const q=shNorm(shName(i.value));if(!q||!/[a-z\u00c0-\u024f]/.test(q)){shHide();return}
+  const hit=shIndex().map(o=>{const at=(' '+o.s).indexOf(' '+q);return at<0?null:{o,r:at?1:0}}).filter(Boolean).sort((a,b)=>a.r-b.r||b.o.c-a.o.c||a.o.n.length-b.o.n.length||a.o.n.localeCompare(b.o.n));
+  const mine=hit.filter(h=>!h.o.g).slice(0,6),ing=hit.filter(h=>h.o.g).slice(0,mine.length>3?4:6);
+  if(!mine.length&&!ing.length){shHide();return}
+  const on=new Set(shop().filter(x=>!C[x.id]).map(x=>shKey(x.n)));
+  const row=h=>`<button type="button" data-a="shadd" data-n="${esc(h.o.n)}"><span>${esc(h.o.n)}</span>${on.has(shKey(h.o.n))?'<span class="m">on the list</span>':''}</button>`;
+  b.innerHTML=(mine.length?'<div class="h">My items</div>'+mine.map(row).join(''):'')+(ing.length?'<div class="h">Ingredients</div>'+ing.map(row).join(''):'');
+  b.style.display='block';b.scrollTop=0;shFit();
+}
+// keep the suggestions above the keyboard
+function shFit(){const b=document.querySelector('#tbar .shs');if(!b||!b.innerHTML)return;const vv=window.visualViewport,kb=vv&&window.innerHeight-vv.height>100,end=kb?vv.offsetTop+vv.height:$('#nav').getBoundingClientRect().top;b.style.maxHeight=Math.max(110,end-$('#tbar').getBoundingClientRect().bottom-10)+'px'}
+// the amount typed in front of the name ("2 yog" -> "2 ") is kept when a suggestion is picked
+function shPre(v){v=v.trim();const n=shName(v);return n&&v.toLowerCase().endsWith(n.toLowerCase())?v.slice(0,v.length-n.length):''}
+document.addEventListener('input',e=>{if(e.target.id==='xa')shShow()});
+document.addEventListener('focusin',e=>{if(e.target.id==='xa'&&e.target.value.trim())shShow()});
+if(window.visualViewport)visualViewport.addEventListener('resize',shFit);
 function shop(l){
   const map={};
   wk().forEach(r=>{const f=(+r.want||r.servings)/(+r.servings||1);
@@ -644,9 +695,9 @@ function topBar(){
   const a=shopBar(),rl=tab==='recipes'&&db&&!edit&&!nc&&!impm&&!rch&&!sl&&!(pick&&RC[pick])&&!(vw&&RC[vw]),h=a?lsHead():rl?rcHead():'',tp=$('#tbar');
   if(!h){if(lastTpH){lastTpA=lastTpH='';tp.innerHTML=''}}
   else{
-    if(!tp.firstChild)tp.innerHTML='<div></div><div></div>';
+    if(!tp.firstChild)tp.innerHTML='<div></div><div></div><div class="shs card"></div>';
     if(h!==lastTpH){lastTpH=h;tp.firstChild.innerHTML=h}
-    if(a!==lastTpA){lastTpA=a;tp.lastChild.innerHTML=a}
+    if(a!==lastTpA){lastTpA=a;tp.children[1].innerHTML=a;shHide()}
   }
   tpFit();
 }
@@ -656,7 +707,7 @@ if(window.ResizeObserver){const o=new ResizeObserver(tpFit);['#tmr','#tbar'].for
 const SXB='<button type="button" class="sx" data-a="sclr" aria-label="Clear search"><svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>';
 function shopBar(){
   if(tab!=='shop'||!db||edit||vw||pick||rch||sl||impm)return '';
-  return (sdOpen?'<div class="sd"><button data-a="sdr">Add recipe</button><button data-a="sds">Add saved list</button><button data-a="sdp">Paste a list (e.g. from Paprika)</button></div>':'')+'<div class="addbar"><span class="srch"><input id="xa" placeholder="Add an item (e.g. 2 bananas)">'+SXB+'</span><button data-a="xadd" aria-label="Add"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button></div>';
+  return (sdOpen?'<div class="sd"><button data-a="sdr">Add recipe</button><button data-a="sds">Add saved list</button><button data-a="sdp">Paste a list (e.g. from Paprika)</button></div>':'')+'<div class="addbar"><span class="srch"><input id="xa" placeholder="Add an item (e.g. 2 bananas)" autocomplete="off">'+SXB+'</span><button data-a="xadd" aria-label="Add"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button></div>';
 }
 function addbar(){
   if(!db||edit||vw||pick||rch||sl||impm||(tab==='pantry'&&(pord||prm)))return '';
@@ -1325,7 +1376,7 @@ async function saveFile(name,text){
 function buildBackup(){
   const arr=o=>Object.entries(o).map(([id,v])=>Object.assign({id},v));
   const di=Object.entries(DI).map(([id,v])=>Object.assign({id},v));
-  return{app:'recipe-box',version:2,exported:new Date().toISOString(),recipes:arr(RC),pantry:arr(P),extras:arr(X),lists:arr(LS),settings:{usuals:S2.usuals||null,cats:S2.cats||null,store:S2.store||null,shoplists:S2.shoplists||null,rcats:S2.rcats||null},diary:{foods:di.filter(e=>e.k==='food'),meals:di.filter(e=>e.k==='meal'),entries:di.filter(e=>e.k==='e'),targets:DI.targets||null,prefs:DI.prefs||null,streak:DI.streak||null}};
+  return{app:'recipe-box',version:2,exported:new Date().toISOString(),recipes:arr(RC),pantry:arr(P),extras:arr(X),lists:arr(LS),settings:{usuals:S2.usuals||null,cats:S2.cats||null,store:S2.store||null,shoplists:S2.shoplists||null,rcats:S2.rcats||null,shophist:S2.shophist||null},diary:{foods:di.filter(e=>e.k==='food'),meals:di.filter(e=>e.k==='meal'),entries:di.filter(e=>e.k==='e'),targets:DI.targets||null,prefs:DI.prefs||null,streak:DI.streak||null}};
 }
 async function restoreAll(o){
   const strip=x=>{const y=Object.assign({},x);delete y.id;return y};
@@ -1341,6 +1392,7 @@ async function restoreAll(o){
   const st=o.settings||{};
   if(st.usuals&&!S2.usuals)jobs.push(db.doc('settings/usuals').set(st.usuals));
   if(st.cats&&!S2.cats)jobs.push(db.doc('settings/cats').set(st.cats));
+  if(st.shophist)jobs.push(db.doc('settings/shophist').set(Object.assign({},st.shophist,S2.shophist||{})));
   if(st.store&&!S2.store)jobs.push(db.doc('settings/store').set(st.store));
   if(st.rcats&&st.rcats.cats&&!S2.rcats)jobs.push(db.doc('settings/rcats').set(st.rcats));
   if(st.shoplists&&st.shoplists.lists)jobs.push(db.doc('settings/shoplists').set({lists:Object.assign({},st.shoplists.lists,slDefs())}));
@@ -1821,6 +1873,7 @@ document.addEventListener('click',async e=>{
   if(Date.now()-swT<500&&!e.target.closest('.sdl'))return;
   if((sdOpen||rsd||psd)&&!e.target.closest('.sd,[data-a="xadd"],[data-a="rmenu"],[data-a="padd"]')){sdOpen=false;rsd=false;psd=false;R(true)}
   // the open list or category menu lies over the page: a tap beside it only closes it
+  if(tab==='shop'&&!e.target.closest('#tbar')){const sb=document.querySelector('#tbar .shs');if(sb&&sb.innerHTML){shHide();if(e.target.closest('#v'))return}}
   if((lsOpen&&tab==='shop'||rcOpen&&tab==='recipes')&&e.target.closest('#sc')&&!e.target.closest('.lmn,.lsb')){const v=e.target.closest('#v');lsOpen=false;rcOpen=false;R(true);if(v)return}
   const b=e.target.closest('[data-a]');if(!b||b.tagName==='INPUT')return;
   let a=b.dataset.a;const id=b.dataset.id;
@@ -2027,7 +2080,7 @@ document.addEventListener('click',async e=>{
   else if(a==='sdp'){sdOpen=false;openPaste()}
   else if(a==='pxadd'){const its=papParse(($('#pxt')||{}).value||''),have=new Set(shop().filter(i=>!C[i.id]).map(i=>fmt(i).toLowerCase())),nw=its.filter(t=>!have.has(t.toLowerCase())),ln=curList();
     if(!its.length){const m=$('#pxm');if(m)m.textContent='No items found. Paste one item per line.';return}
-    nw.forEach(t=>xAdd(t,ln.id));
+    nw.forEach(t=>xAdd(t,ln.id));shLog(nw);
     $('#md').innerHTML=`<div class="card" style="max-width:340px;width:100%"><b>Added ${nw.length} item${nw.length===1?'':'s'}</b><p class="m">to ${esc(ln.name||'your list')}.${its.length>nw.length?' '+(its.length-nw.length)+' already on the list.':''}</p><button class="b p" data-a="tx">Done</button></div>`;if(document.activeElement)document.activeElement.blur()}
   else if(a==='rback')rch=false;
   else if(a==='rpk'){rch=false;pick=id;psv=Math.round((+RC[id].servings||1)*(SC[id]||1)*100)/100||1;sel={}}
@@ -2165,7 +2218,8 @@ document.addEventListener('click',async e=>{
     showUndo('',()=>{db.doc('pantry/'+id).set(snap);if(x)db.doc('extras/'+x).delete()},'Out of '+snap.n+(x?' · added to '+l.name:' · already on '+l.name));return}
   else if(a==='cook'){cookIt(id,mult,false);return}
   else if(a==='ckyes'){$('#md').style.display='none';cookIt(id,1,false);return}
-  else if(a==='xadd'){const i=$('#xa'),v=i.value.trim();if(v){xAdd(v);i.value='';i.focus()}else sdOpen=!sdOpen}
+  else if(a==='xadd'){const i=$('#xa'),v=i.value.trim();if(v){xAdd(v);shLog([v]);i.value='';shHide();i.focus()}else sdOpen=!sdOpen}
+  else if(a==='shadd'){const i=$('#xa'),v=shPre(i.value)+b.dataset.n;xAdd(v);shLog([v]);i.value='';shHide();i.focus()}
   else if(a==='pswd'){swO=null;pantryDel(id)}
   else if(a==='xdel'){$('#md').style.display='none';swO=null;rmU(id)}
   else if(a==='clrp')shop().filter(i=>C[i.id]).forEach(i=>rm(i.id));
@@ -2356,7 +2410,7 @@ function swEnd(act){
   if(act&&s.dx<-90)askDel(s.el.dataset.id);
 }
 document.addEventListener('touchend',()=>swEnd(true));
-document.addEventListener('mousedown',e=>{if(e.target.closest('.sx'))e.preventDefault()});
+document.addEventListener('mousedown',e=>{if(e.target.closest('.sx,.shs'))e.preventDefault()});
 document.addEventListener('paste',e=>{
   if(!edit)return;const cd=e.clipboardData;if(!cd)return;
   const f=[...(cd.files||[])].find(x=>/^image\//.test(x.type));if(!f)return;
