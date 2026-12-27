@@ -74,6 +74,11 @@ html.un .fab{transform:translateY(-58px)}
 .lhd{display:flex;align-items:center;gap:8px;margin:2px 0 4px}
 .lsb{display:inline-flex;align-items:center;gap:6px;border:0;background:none;padding:4px 0;font:inherit;font-size:24px;font-weight:700;color:var(--fg);cursor:pointer}
 .lsb svg{color:var(--mut);transition:transform .15s}.lsb.op svg{transform:rotate(180deg)}
+/* equal sides keep the trolley centred; a long list name is cut short */
+.lhd>.lsb{min-width:0}.lhd>select{flex:none;box-sizing:border-box}.lhd.mid{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr)}.lhd.mid>.lsb{justify-self:start;max-width:100%}.lhd.mid>select{justify-self:end;max-width:100%!important}
+.lsb span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.lsb svg{flex:none}
+.pnsb{flex:none;width:44px;height:36px;margin:0;padding:0;border:1px solid var(--bd);border-radius:10px;background:var(--card);color:var(--ac);display:flex;align-items:center;justify-content:center;cursor:pointer}
+.pnsb svg{width:23px;height:23px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}.pnsb svg circle{fill:currentColor;stroke:none}
 .lmn{padding:4px 0;margin:4px 0 12px}
 .lmn .lmi{display:flex;align-items:center;gap:10px;width:100%;border:0;background:none;padding:12px 16px;font:inherit;font-size:16px;color:var(--fg);text-align:left;cursor:pointer}
 .lmn .lmi+.lmi{border-top:1px solid var(--bd)}
@@ -497,7 +502,7 @@ const pnsUrl=n=>'https://www.paknsave.co.nz/shop/search?q='+encodeURIComponent(n
 function pnsList(){const td=shop().filter(i=>!C[i.id]);
   $('#md').innerHTML=`<div class="card" style="max-width:380px;width:100%;max-height:80vh;overflow:auto"><b>Shop at Pak’nSave</b><p class="m">Tap Find to search Pak’nSave for each item and add it to your trolley there. Sign in on the Pak’nSave site once; your phone keeps you signed in.</p>${td.map(i=>`<div class="row"><span>${PNS.has(i.id)?'<span style="color:var(--ac)">✓</span> ':''}${esc(fmt(i))}</span><button class="b${PNS.has(i.id)?'':' p'}" style="margin-left:auto" data-a="pnsf" data-id="${esc(i.id)}">${PNS.has(i.id)?'Again':'Find'}</button></div>`).join('')||'<p class="m">Nothing left on this list.</p>'}<a class="b" style="display:block;text-align:center;margin-top:10px;text-decoration:none" href="https://www.paknsave.co.nz/" target="_blank" rel="noopener">Open Pak’nSave to check out</a><button class="b" style="display:block;width:100%;margin-top:6px" data-a="tx">Done</button></div>`;
   $('#md').style.display='flex'}
-function pnsCard(){return `<div class="card"><b>Pak’nSave</b><p class="m">Shows a Shop at Pak’nSave button on your shopping list. It opens a Pak’nSave search for each item so you can add them to your trolley on their website.</p><div class="row"><span>Show the button</span><button class="b${pnsOn()?' p':''}" data-a="pnstog">${pnsOn()?'On':'Off'}</button></div><p class="m" style="margin:10px 0 0">Your Pak’nSave login isn’t kept in Morsel. Sign in on the Pak’nSave website the first time and let your phone save the password (iCloud Keychain on iPhone). It fills it in for you after that, and the password never leaves your phone’s password store.</p><span></span></div>`}
+function pnsCard(){return `<div class="card"><b>Pak’nSave</b><p class="m">Shows a trolley button at the top of your shopping list. It opens a Pak’nSave search for each item so you can add them to your trolley on their website.</p><div class="row"><span>Show the button</span><button class="b${pnsOn()?' p':''}" data-a="pnstog">${pnsOn()?'On':'Off'}</button></div><p class="m" style="margin:10px 0 0">Your Pak’nSave login isn’t kept in Morsel. Sign in on the Pak’nSave website the first time and let your phone save the password (iCloud Keychain on iPhone). It fills it in for you after that, and the password never leaves your phone’s password store.</p><span></span></div>`}
 
 // swipe away: remove from the pantry without adding it to the shopping list
 function pantryEd(id){const p=P[id];if(!p)return;
@@ -1617,14 +1622,16 @@ function oldweek(){
 function lsHead(){
   const ls=shopLists(),c=curList();
   const menu=lsOpen?`<div class="card lmn">${ls.map(l=>{const n=shop(l.id).filter(i=>!C[i.id]).length;return `<button class="lmi" data-a="lpick" data-id="${esc(l.id)}"><span class="ck">${l.id===c.id?'✓':''}</span><span>${esc(l.name)}</span><span class="m">${n||''}</span></button>`}).join('')}<button class="lmi lmx" data-a="lnew"><span class="ck">+</span><span>New list</span></button><button class="lmi lmx" data-a="lman"><span class="ck"></span><span>Manage lists</span></button></div>`:'';
-  return `<div class="lhd"><button class="lsb${lsOpen?' op':''}" data-a="lsopen" aria-haspopup="true" aria-expanded="${lsOpen}">${esc(c.name)}<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></button>${stPick()}</div>${menu}`;
+  // the trolley sits in the middle, between the list name and the store
+  const cart=pnsOn()&&shop().some(i=>!C[i.id])?`<button class="pnsb" data-a="pns" aria-label="Shop at Pak’nSave" title="Shop at Pak’nSave">${ICO.shop}</button>`:'';
+  return `<div class="lhd${cart?' mid':''}"><button class="lsb${lsOpen?' op':''}" data-a="lsopen" aria-haspopup="true" aria-expanded="${lsOpen}"><span>${esc(c.name)}</span><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></button>${cart}${stPick()}</div>${menu}`;
 }
 function shopV(){
   const s=shop(),toP=curList().pantry;
   if(!s.length)return '<p class="m">Nothing on this list yet. Add items above.</p>';
   const row=i=>`<div class="row swd" data-sw="shop" data-a="tog" data-id="${i.id}" style="cursor:pointer"><input type="checkbox" ${C[i.id]?'checked':''} style="width:22px;height:22px;margin:0;pointer-events:none" tabindex="-1"><span class="${C[i.id]?'done':''}">${esc(fmt(i))}${toP&&P[i.pk]&&!C[i.id]?` <span class="m">· pantry: ${esc(fmt(P[i.pk]))}</span>`:''}</span><button class="b" style="margin-left:auto" data-a="xdel" data-id="${i.id}">✕</button></div>`;
   const td=s.filter(i=>!C[i.id]),dn=s.filter(i=>C[i.id]);
-  return `<p class="m" style="margin:4px 0">Tap an item to tick it off.${toP?' Ticked items move to your pantry.':''}</p>`+(pnsOn()&&td.length?`<button class="b p" style="margin:0 0 4px" data-a="pns">Shop at Pak’nSave</button>`:'')
+  return `<p class="m" style="margin:4px 0">Tap an item to tick it off.${toP?' Ticked items move to your pantry.':''}</p>`
    +(td.length?(STORES[STORE]?STORES[STORE].secs.filter(([id])=>td.some(i=>stSec(i.n)===id)).map(([id,h,w])=>`<section><h3 class="ash">${esc(h)}${w?` <span>· ${esc(w)}</span>`:''}</h3><div class="card">${td.filter(i=>stSec(i.n)===id).map(row).join('')}</div></section>`).join('')
       :ORD.filter(c=>td.some(i=>cat(i.n)===c)).map(c=>`<section><h3 class="ash">${esc(c)}</h3><div class="card">${td.filter(i=>cat(i.n)===c).map(row).join('')}</div></section>`).join('')):'<p class="m">Everything is ticked off.</p>')
    +(dn.length?`<section><h3 class="ash pur">Purchased (${dn.length})</h3><button class="b" style="margin-bottom:8px" data-a="clrp">Clear all purchased</button><div class="card">${dn.map(row).join('')}</div></section>`:'')
