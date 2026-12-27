@@ -82,9 +82,9 @@ html.un .fab{transform:translateY(-58px)}
 .lmn .lmx{color:var(--ac)}
 .sd{position:absolute;right:12px;bottom:100%;display:flex;flex-direction:column;align-items:flex-end;gap:10px;padding-bottom:10px}
 .sd button{padding:12px 20px;border:0;border-radius:999px;background:var(--card);color:var(--fg);font:inherit;font-size:15px;font-weight:500;box-shadow:0 4px 16px rgba(0,0,0,.22)}
-#bar .addbar{display:flex;gap:8px;align-items:center;max-width:640px;margin:0 auto}
-#bar .addbar input{flex:1;margin:0;max-width:none}
-#bar .addbar button{flex:none;width:44px;height:44px;border-radius:50%;background:var(--ac);color:#fff;border:0;display:flex;align-items:center;justify-content:center;padding:0}
+#bar .addbar,#tp .addbar{display:flex;gap:8px;align-items:center;max-width:640px;margin:0 auto}
+#bar .addbar input,#tp .addbar input{flex:1;margin:0;max-width:none}
+#bar .addbar button,#tp .addbar button{flex:none;width:44px;height:44px;border-radius:50%;background:var(--ac);color:#fff;border:0;display:flex;align-items:center;justify-content:center;padding:0}
 .pl{flex:none;width:44px;height:44px;border-radius:50%;border:0;background:var(--ac);color:#fff;display:flex;align-items:center;justify-content:center;padding:0}
 .row.swd{padding:2px 0;font-size:15px}
 .row.swd .b{margin:0}
@@ -139,6 +139,15 @@ select{width:100%;padding:10px;border:1px solid var(--bd);border-radius:8px;back
 .tm{border:1px solid var(--ac);color:var(--ac);background:transparent;border-radius:999px;padding:2px 10px;font:inherit;font-size:.9em;margin:0 2px}
 #tmr{position:sticky;top:env(safe-area-inset-top,0px);z-index:8}
 .dhd{position:sticky;top:env(safe-area-inset-top,0px);z-index:7;background:var(--bg);margin:-12px -14px 0;padding:12px 14px 0}
+/* Shop: the list name and add box stay at the top; aisle headings stick just under them (heights set by tpFit) */
+#tp{position:sticky;top:calc(env(safe-area-inset-top,0px) + var(--tmh,0px));z-index:7;background:var(--bg);margin:-12px -14px 0;padding:12px 14px 8px}
+#tp:empty{display:none}
+#tmr:not(:empty)+#tp{margin-top:0;padding-top:4px}
+#tp .lmn{position:absolute;left:14px;right:14px;top:52px;z-index:2;margin:0;max-height:60vh;overflow:auto;box-shadow:0 8px 32px rgba(0,0,0,.18)}
+#tp .sd{top:100%;bottom:auto;padding:4px 0 0}
+.ash{position:sticky;top:calc(env(safe-area-inset-top,0px) + var(--tmh,0px) + var(--tph,0px));z-index:5;background:var(--bg);margin:0 -14px;padding:8px 14px 6px;font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)}
+.ash span{text-transform:none;letter-spacing:0;font-weight:400}
+.ash.pur{font-size:1.17em;text-transform:none;letter-spacing:0;color:inherit}
 .tc{display:flex;justify-content:space-between;align-items:center;background:var(--ac);color:#fff;border-radius:12px;padding:10px 14px;margin-bottom:8px}
 .tc.dn{background:#b91c1c}
 .tc .m{color:#fff;opacity:.85}
@@ -173,11 +182,11 @@ label.t input{width:22px;height:22px;margin:0}
 .sx{position:absolute;right:8px;top:calc(50% - 2px);transform:translateY(-50%);width:24px;height:24px;border:0;border-radius:50%;padding:0;background:var(--mut);color:var(--bg);opacity:.75;display:flex;align-items:center;justify-content:center;cursor:pointer}
 .srch input:placeholder-shown+.sx{display:none!important}
 .addbar .srch{flex:1;min-width:0}
-#bar .addbar .srch .sx{top:50%;width:24px;height:24px;background:var(--mut);color:var(--bg)}
+#bar .addbar .srch .sx,#tp .addbar .srch .sx{top:50%;width:24px;height:24px;background:var(--mut);color:var(--bg)}
 </style></head><body><div id="app"><div id="sc"><main>
 
 
-<div id="tmr"></div><div id="v"></div>
+<div id="tmr"></div><div id="tp"></div><div id="v"></div>
 </main></div>
 <div id="sr"></div><div id="bar"></div><nav id="nav"></nav></div>
 <div id="md"></div><div id="rot"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="2" width="10" height="20" rx="2"/><path d="M11 18h2"/></svg><b style="color:var(--fg)">Turn your phone upright</b><span>Recipes can be read sideways: open one and turn the phone.</span></div><div id="scn"><video id="scv" playsinline muted autoplay></video><div class="scg"></div><div class="scp"><div id="scm" class="m">Point the camera at the barcode.</div><div style="display:flex;gap:8px;align-items:center"><input id="scnum" type="text" inputmode="numeric" placeholder="Or type the barcode number" style="flex:1;min-width:0;margin:0"><button class="b" style="margin:0" data-a="bcnum">Find</button></div><button class="b" style="margin:8px 0 0;width:100%" data-a="bcx">Cancel</button></div></div><div id="stb"></div>
@@ -520,6 +529,7 @@ function R(force){
   document.documentElement.classList.toggle('rv',!!(vw&&!edit));rwlSync();
   if(nh!==lastNav){lastNav=nh;$('#nav').innerHTML=nh}
   if(bh!==lastBar){lastBar=bh;$('#bar').innerHTML=bh}
+  topBar();
   let h='';
   if(!db)h=authV();
   else if(edit)h=nc?ncV():form();
@@ -613,12 +623,28 @@ function stSec(n){const st=STORES[STORE];if(!st)return null;const o=(((S2.store|
   return STFB[c]||'oth'}
 function stPick(){return `<select id="storesel" aria-label="Store" style="width:auto;max-width:52%;margin:0 0 0 auto;padding:4px 18px 4px 0;font:inherit;font-size:14px;color:var(--mut);border:0;border-radius:0;box-shadow:none;outline:0;-webkit-appearance:none;appearance:none;background:transparent url(&quot;data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23888' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E&quot;) no-repeat right center/14px;text-align:right;cursor:pointer"><option value=""${STORE?'':' selected'}>No store</option>${Object.entries(STORES).map(([k,v])=>`<option value="${k}"${k===STORE?' selected':''}>${esc(v.name)}</option>`).join('')}</select>`}
 document.addEventListener('change',e=>{if(e.target.id==='storesel'){STORE=e.target.value;try{localStorage.setItem('rbstore',STORE)}catch(x){}R(true)}});
-let lastNav='',lastBar='';
+let lastNav='',lastBar='',lastTpH='',lastTpA='';
+// Shop's fixed header. The list name and the add box are drawn separately, so a redraw never touches what's being typed.
+function topBar(){
+  const a=shopBar(),h=a?lsHead():'',tp=$('#tp');
+  if(!a){if(lastTpA){lastTpA=lastTpH='';tp.innerHTML=''}}
+  else{
+    if(!tp.firstChild)tp.innerHTML='<div></div><div></div>';
+    if(h!==lastTpH){lastTpH=h;tp.firstChild.innerHTML=h}
+    if(a!==lastTpA){lastTpA=a;tp.lastChild.innerHTML=a}
+  }
+  tpFit();
+}
+function tpFit(){const st=document.documentElement.style,t=$('#tmr'),p=$('#tp');st.setProperty('--tmh',(t?t.offsetHeight:0)+'px');st.setProperty('--tph',(p?p.offsetHeight:0)+'px')}
+if(window.ResizeObserver){const o=new ResizeObserver(tpFit);['#tmr','#tp'].forEach(q=>{const e=$(q);if(e)o.observe(e)})}
 // the x inside a search box; it must come straight after its input
 const SXB='<button type="button" class="sx" data-a="sclr" aria-label="Clear search"><svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>';
+function shopBar(){
+  if(tab!=='shop'||!db||edit||vw||pick||rch||sl||impm)return '';
+  return (sdOpen?'<div class="sd"><button data-a="sdr">Add recipe</button><button data-a="sds">Add saved list</button><button data-a="sdp">Paste a list (e.g. from Paprika)</button></div>':'')+'<div class="addbar"><span class="srch"><input id="xa" placeholder="Add an item (e.g. 2 bananas)">'+SXB+'</span><button data-a="xadd" aria-label="Add"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button></div>';
+}
 function addbar(){
   if(!db||edit||vw||pick||rch||sl||impm||(tab==='pantry'&&(pord||prm)))return '';
-  if(tab==='shop')return (sdOpen?'<div class="sd"><button data-a="sdr">Add recipe</button><button data-a="sds">Add saved list</button><button data-a="sdp">Paste a list (e.g. from Paprika)</button></div>':'')+'<div class="addbar"><span class="srch"><input id="xa" placeholder="Add an item (e.g. 2 bananas)">'+SXB+'</span><button data-a="xadd" aria-label="Add"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button></div>';
   if(tab==='pantry')return (psd?'<div class="sd"><button data-a="pord">Paste a Pak’nSave order</button></div>':'')+'<div class="addbar"><span class="srch"><input id="pa" placeholder="Search or add (e.g. 2 kg rice)" autocomplete="off">'+SXB+'</span><button data-a="padd" aria-label="Add"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button></div>';
   return '';
 }
@@ -1591,14 +1617,14 @@ function lsHead(){
   return `<div class="lhd"><button class="lsb${lsOpen?' op':''}" data-a="lsopen" aria-haspopup="true" aria-expanded="${lsOpen}">${esc(c.name)}<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></button>${stPick()}</div>${menu}`;
 }
 function shopV(){
-  const s=shop(),add1=lsHead(),toP=curList().pantry;
-  if(!s.length)return add1+'<p class="m">Nothing on this list yet. Add items below.</p>';
+  const s=shop(),toP=curList().pantry;
+  if(!s.length)return '<p class="m">Nothing on this list yet. Add items above.</p>';
   const row=i=>`<div class="row swd" data-sw="shop" data-a="tog" data-id="${i.id}" style="cursor:pointer"><input type="checkbox" ${C[i.id]?'checked':''} style="width:22px;height:22px;margin:0;pointer-events:none" tabindex="-1"><span class="${C[i.id]?'done':''}">${esc(fmt(i))}${toP&&P[i.pk]&&!C[i.id]?` <span class="m">· pantry: ${esc(fmt(P[i.pk]))}</span>`:''}</span><button class="b" style="margin-left:auto" data-a="xdel" data-id="${i.id}">✕</button></div>`;
   const td=s.filter(i=>!C[i.id]),dn=s.filter(i=>C[i.id]);
-  return add1+`<p class="m">Tap an item to tick it off.${toP?' Ticked items move to your pantry.':''}</p>`+(pnsOn()&&td.length?`<button class="b p" style="margin:0 0 4px" data-a="pns">Shop at Pak’nSave</button>`:'')
-   +(td.length?(STORES[STORE]?STORES[STORE].secs.filter(([id])=>td.some(i=>stSec(i.n)===id)).map(([id,h,w])=>`<h3 style="margin:14px 0 6px;font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)">${esc(h)}${w?` <span style="text-transform:none;letter-spacing:0;font-weight:400">· ${esc(w)}</span>`:''}</h3><div class="card">${td.filter(i=>stSec(i.n)===id).map(row).join('')}</div>`).join('')
-      :ORD.filter(c=>td.some(i=>cat(i.n)===c)).map(c=>`<h3 style="margin:14px 0 6px;font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)">${esc(c)}</h3><div class="card">${td.filter(i=>cat(i.n)===c).map(row).join('')}</div>`).join('')):'<p class="m">Everything is ticked off.</p>')
-   +(dn.length?`<h3 style="margin:16px 0 6px">Purchased (${dn.length})</h3><button class="b" style="margin-bottom:8px" data-a="clrp">Clear all purchased</button><div class="card">${dn.map(row).join('')}</div>`:'')
+  return `<p class="m" style="margin:4px 0">Tap an item to tick it off.${toP?' Ticked items move to your pantry.':''}</p>`+(pnsOn()&&td.length?`<button class="b p" style="margin:0 0 4px" data-a="pns">Shop at Pak’nSave</button>`:'')
+   +(td.length?(STORES[STORE]?STORES[STORE].secs.filter(([id])=>td.some(i=>stSec(i.n)===id)).map(([id,h,w])=>`<section><h3 class="ash">${esc(h)}${w?` <span>· ${esc(w)}</span>`:''}</h3><div class="card">${td.filter(i=>stSec(i.n)===id).map(row).join('')}</div></section>`).join('')
+      :ORD.filter(c=>td.some(i=>cat(i.n)===c)).map(c=>`<section><h3 class="ash">${esc(c)}</h3><div class="card">${td.filter(i=>cat(i.n)===c).map(row).join('')}</div></section>`).join('')):'<p class="m">Everything is ticked off.</p>')
+   +(dn.length?`<section><h3 class="ash pur">Purchased (${dn.length})</h3><button class="b" style="margin-bottom:8px" data-a="clrp">Clear all purchased</button><div class="card">${dn.map(row).join('')}</div></section>`:'')
    +'';
 }
 function shopV0(){
@@ -1777,6 +1803,8 @@ async function paprika(buf){
 document.addEventListener('click',async e=>{
   if(Date.now()-swT<500)return;
   if((sdOpen||rsd||psd)&&!e.target.closest('.sd,[data-a="xadd"],[data-a="rmenu"],[data-a="padd"]')){sdOpen=false;rsd=false;psd=false;R(true)}
+  // the open list menu lies over the shopping list: a tap beside it only closes it
+  if(lsOpen&&tab==='shop'&&e.target.closest('#sc')&&!e.target.closest('.lmn,.lsb')){const v=e.target.closest('#v');lsOpen=false;R(true);if(v)return}
   const b=e.target.closest('[data-a]');if(!b||b.tagName==='INPUT')return;
   let a=b.dataset.a;const id=b.dataset.id;
   if(a==='madd'&&afo){snapAf();afo.mid=id;a='afadd2'}
@@ -2227,7 +2255,7 @@ let caretT=null;
 document.addEventListener('pointerdown',e=>{caretT=caretBox(e.target)&&document.activeElement!==e.target?e.target:null},true);
 document.addEventListener('click',e=>{const t=caretT;caretT=null;if(t&&e.target===t&&document.activeElement===t)caretEnd(t)});
 function scReveal(){
-  const ae=document.activeElement,sc=$('#sc'),vv=window.visualViewport;if(!ae||!sc||!vv||!sc.contains(ae)||!/INPUT|TEXTAREA|SELECT/.test(ae.tagName))return;
+  const ae=document.activeElement,sc=$('#sc'),vv=window.visualViewport;if(!ae||!sc||!vv||!sc.contains(ae)||ae.closest('#tp')||!/INPUT|TEXTAREA|SELECT/.test(ae.tagName))return;
   if(window.innerHeight-vv.height<100)return;
   const er=ae.getBoundingClientRect(),top=vv.offsetTop,bot=top+vv.height;
   if(er.bottom>bot-16||er.top<top+16)sc.scrollTop+=er.top-(top+Math.max(16,(vv.height-Math.min(er.height,vv.height*.6))/3));
