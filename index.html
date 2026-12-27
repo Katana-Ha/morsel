@@ -32,8 +32,7 @@ nav button.on{color:var(--ac)}
 nav button span{line-height:1}
 .tb svg{width:25px;height:25px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .tb svg circle{fill:currentColor;stroke:none}
-.mgh{display:flex;align-items:center;gap:8px;margin:18px 4px 6px;color:var(--ac);font-weight:600}
-.mgh:first-child{margin-top:4px}
+.mgh{position:sticky;top:calc(env(safe-area-inset-top,0px) + var(--tmh,0px));z-index:5;background:var(--bg);display:flex;align-items:center;gap:8px;margin:0 -14px;padding:8px 18px 6px;color:var(--ac);font-weight:600}
 .mgh svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .mgh svg circle{fill:currentColor;stroke:none}
 .mgc{padding:0 16px}
@@ -82,9 +81,9 @@ html.un .fab{transform:translateY(-58px)}
 .lmn .lmx{color:var(--ac)}
 .sd{position:absolute;right:12px;bottom:100%;display:flex;flex-direction:column;align-items:flex-end;gap:10px;padding-bottom:10px}
 .sd button{padding:12px 20px;border:0;border-radius:999px;background:var(--card);color:var(--fg);font:inherit;font-size:15px;font-weight:500;box-shadow:0 4px 16px rgba(0,0,0,.22)}
-#bar .addbar,#tp .addbar{display:flex;gap:8px;align-items:center;max-width:640px;margin:0 auto}
-#bar .addbar input,#tp .addbar input{flex:1;margin:0;max-width:none}
-#bar .addbar button,#tp .addbar button{flex:none;width:44px;height:44px;border-radius:50%;background:var(--ac);color:#fff;border:0;display:flex;align-items:center;justify-content:center;padding:0}
+#bar .addbar,#tbar .addbar{display:flex;gap:8px;align-items:center;max-width:640px;margin:0 auto}
+#bar .addbar input,#tbar .addbar input{flex:1;margin:0;max-width:none}
+#bar .addbar button,#tbar .addbar button{flex:none;width:44px;height:44px;border-radius:50%;background:var(--ac);color:#fff;border:0;display:flex;align-items:center;justify-content:center;padding:0}
 .pl{flex:none;width:44px;height:44px;border-radius:50%;border:0;background:var(--ac);color:#fff;display:flex;align-items:center;justify-content:center;padding:0}
 .row.swd{padding:2px 0;font-size:15px}
 .row.swd .b{margin:0}
@@ -140,11 +139,15 @@ select{width:100%;padding:10px;border:1px solid var(--bd);border-radius:8px;back
 #tmr{position:sticky;top:env(safe-area-inset-top,0px);z-index:8}
 .dhd{position:sticky;top:env(safe-area-inset-top,0px);z-index:7;background:var(--bg);margin:-12px -14px 0;padding:12px 14px 0}
 /* Shop: the list name and add box stay at the top; aisle headings stick just under them (heights set by tpFit) */
-#tp{position:sticky;top:calc(env(safe-area-inset-top,0px) + var(--tmh,0px));z-index:7;background:var(--bg);margin:-12px -14px 0;padding:12px 14px 8px}
-#tp:empty{display:none}
-#tmr:not(:empty)+#tp{margin-top:0;padding-top:4px}
-#tp .lmn{position:absolute;left:14px;right:14px;top:52px;z-index:2;margin:0;max-height:60vh;overflow:auto;box-shadow:0 8px 32px rgba(0,0,0,.18)}
-#tp .sd{top:100%;bottom:auto;padding:4px 0 0}
+#tbar{position:sticky;top:calc(env(safe-area-inset-top,0px) + var(--tmh,0px));z-index:7;background:var(--bg);margin:-12px -14px 0;padding:12px 14px 8px}
+#tbar:empty{display:none}
+#tmr:not(:empty)+#tbar{margin-top:0;padding-top:4px}
+#tbar .lmn{position:absolute;left:14px;right:14px;top:52px;z-index:2;margin:0;max-height:60vh;overflow:auto;box-shadow:0 8px 32px rgba(0,0,0,.18)}
+#tbar .sd{top:100%;bottom:auto;padding:4px 0 0}
+/* More: Back and the page title stay at the top */
+.pinh{position:sticky;top:calc(env(safe-area-inset-top,0px) + var(--tmh,0px));z-index:6;background:var(--bg);margin:-12px -14px 0;padding:12px 14px 6px}
+#tmr:not(:empty)~#v>.pinh{margin-top:0;padding-top:4px}
+.pinh h2{margin:12px 0 0}
 .ash{position:sticky;top:calc(env(safe-area-inset-top,0px) + var(--tmh,0px) + var(--tph,0px));z-index:5;background:var(--bg);margin:0 -14px;padding:8px 14px 6px;font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)}
 .ash span{text-transform:none;letter-spacing:0;font-weight:400}
 .ash.pur{font-size:1.17em;text-transform:none;letter-spacing:0;color:inherit}
@@ -182,11 +185,11 @@ label.t input{width:22px;height:22px;margin:0}
 .sx{position:absolute;right:8px;top:calc(50% - 2px);transform:translateY(-50%);width:24px;height:24px;border:0;border-radius:50%;padding:0;background:var(--mut);color:var(--bg);opacity:.75;display:flex;align-items:center;justify-content:center;cursor:pointer}
 .srch input:placeholder-shown+.sx{display:none!important}
 .addbar .srch{flex:1;min-width:0}
-#bar .addbar .srch .sx,#tp .addbar .srch .sx{top:50%;width:24px;height:24px;background:var(--mut);color:var(--bg)}
+#bar .addbar .srch .sx,#tbar .addbar .srch .sx{top:50%;width:24px;height:24px;background:var(--mut);color:var(--bg)}
 </style></head><body><div id="app"><div id="sc"><main>
 
 
-<div id="tmr"></div><div id="tp"></div><div id="v"></div>
+<div id="tmr"></div><div id="tbar"></div><div id="v"></div>
 </main></div>
 <div id="sr"></div><div id="bar"></div><nav id="nav"></nav></div>
 <div id="md"></div><div id="rot"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="2" width="10" height="20" rx="2"/><path d="M11 18h2"/></svg><b style="color:var(--fg)">Turn your phone upright</b><span>Recipes can be read sideways: open one and turn the phone.</span></div><div id="scn"><video id="scv" playsinline muted autoplay></video><div class="scg"></div><div class="scp"><div id="scm" class="m">Point the camera at the barcode.</div><div style="display:flex;gap:8px;align-items:center"><input id="scnum" type="text" inputmode="numeric" placeholder="Or type the barcode number" style="flex:1;min-width:0;margin:0"><button class="b" style="margin:0" data-a="bcnum">Find</button></div><button class="b" style="margin:8px 0 0;width:100%" data-a="bcx">Cancel</button></div></div><div id="stb"></div>
@@ -626,7 +629,7 @@ document.addEventListener('change',e=>{if(e.target.id==='storesel'){STORE=e.targ
 let lastNav='',lastBar='',lastTpH='',lastTpA='';
 // The fixed header of Shop and Recipes. The list name and the add box are drawn separately, so a redraw never touches what's being typed.
 function topBar(){
-  const a=shopBar(),rl=tab==='recipes'&&db&&!edit&&!nc&&!impm&&!rch&&!sl&&!(pick&&RC[pick])&&!(vw&&RC[vw]),h=a?lsHead():rl?rcHead():'',tp=$('#tp');
+  const a=shopBar(),rl=tab==='recipes'&&db&&!edit&&!nc&&!impm&&!rch&&!sl&&!(pick&&RC[pick])&&!(vw&&RC[vw]),h=a?lsHead():rl?rcHead():'',tp=$('#tbar');
   if(!h){if(lastTpH){lastTpA=lastTpH='';tp.innerHTML=''}}
   else{
     if(!tp.firstChild)tp.innerHTML='<div></div><div></div>';
@@ -635,8 +638,8 @@ function topBar(){
   }
   tpFit();
 }
-function tpFit(){const st=document.documentElement.style,t=$('#tmr'),p=$('#tp');st.setProperty('--tmh',(t?t.offsetHeight:0)+'px');st.setProperty('--tph',(p?p.offsetHeight:0)+'px')}
-if(window.ResizeObserver){const o=new ResizeObserver(tpFit);['#tmr','#tp'].forEach(q=>{const e=$(q);if(e)o.observe(e)})}
+function tpFit(){const st=document.documentElement.style,t=$('#tmr'),p=$('#tbar');st.setProperty('--tmh',(t?t.offsetHeight:0)+'px');st.setProperty('--tph',(p?p.offsetHeight:0)+'px')}
+if(window.ResizeObserver){const o=new ResizeObserver(tpFit);['#tmr','#tbar'].forEach(q=>{const e=$(q);if(e)o.observe(e)})}
 // the x inside a search box; it must come straight after its input
 const SXB='<button type="button" class="sx" data-a="sclr" aria-label="Clear search"><svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>';
 function shopBar(){
@@ -1712,11 +1715,11 @@ function fsList(){
 function myMealsPage(){
   if(!uid)return '<button class="b" data-a="mback">← Back</button><p class="m">Saved meals are private to you and need you to be signed in.</p>';
   const ms=Object.entries(DI).filter(([i,e])=>e.k==='meal').map(([i,e])=>Object.assign({id:i},e)).sort((a,b)=>(a.name||'').localeCompare(b.name||''));
-  return `<button class="b" data-a="mback">← Back</button><h2 style="margin:12px 0 4px">My meals</h2><p class="m" style="margin-top:0">To save a meal, open a meal in your diary and tap “Save as meal”.</p>`+(ms.map(m=>{const s=dsum(m.items||[]);return `<div class="card" style="display:flex;align-items:center;gap:8px"><div style="flex:1;min-width:0"><b>${esc(m.name)}</b><div class="m" style="font-size:12px">${(m.items||[]).length} items · ${esc(msum(s))}</div><div class="m" style="font-size:12px">${esc((m.items||[]).map(x=>x.name).join(', '))}</div></div><button class="b" style="margin:0" data-a="mdel" data-id="${m.id}">Delete</button></div>`}).join('')||'<p class="m">No saved meals yet.</p>');
+  return `<div class="pinh"><button class="b" data-a="mback">← Back</button><h2>My meals</h2></div><p class="m" style="margin-top:0">To save a meal, open a meal in your diary and tap “Save as meal”.</p>`+(ms.map(m=>{const s=dsum(m.items||[]);return `<div class="card" style="display:flex;align-items:center;gap:8px"><div style="flex:1;min-width:0"><b>${esc(m.name)}</b><div class="m" style="font-size:12px">${(m.items||[]).length} items · ${esc(msum(s))}</div><div class="m" style="font-size:12px">${esc((m.items||[]).map(x=>x.name).join(', '))}</div></div><button class="b" style="margin:0" data-a="mdel" data-id="${m.id}">Delete</button></div>`}).join('')||'<p class="m">No saved meals yet.</p>');
 }
 function foodsPage(){
   if(!uid)return '<button class="b" data-a="mback">← Back</button><p class="m">Saved foods are private to you and need you to be signed in.</p>';
-  return `<button class="b" data-a="mback">← Back</button><div style="display:flex;align-items:center;justify-content:space-between;margin:12px 0 8px"><h2 style="margin:0">Saved foods</h2><button class="b p" style="margin:0" data-a="fnew">+ New food</button></div><span class="srch"><input id="fsq" placeholder="Search saved foods" value="${esc(fsrch)}"><button type="button" class="sx" data-a="sclr" aria-label="Clear search"><svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></span><div id="fsl">${fsList()}</div>`;
+  return `<div class="pinh"><button class="b" data-a="mback">← Back</button><div style="display:flex;align-items:center;justify-content:space-between;margin:12px 0 8px"><h2 style="margin:0">Saved foods</h2><button class="b p" style="margin:0" data-a="fnew">+ New food</button></div><span class="srch"><input id="fsq" placeholder="Search saved foods" value="${esc(fsrch)}"><button type="button" class="sx" data-a="sclr" aria-label="Clear search"><svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></span></div><div id="fsl">${fsList()}</div>`;
 }
 function moreV(){
   const html=impAll(),parts=html.split(/(?=<div class="card"><b>)/).filter(p=>p.indexOf('<div class="card"><b>')===0);
@@ -1726,14 +1729,14 @@ function moreV(){
   if(moreSec){
     const p=parts.find(x=>title(x)===moreSec);
     const body=p?p.replace(/^<div class="card"><b>.*?<\/b>/,'<div class="card">').replace(/<p class="m">[^<]*<\/p>\s*$/,''):'';
-    return `<button class="b" data-a="mback">← Back</button><h2 style="margin:12px 0 8px">${esc(LBL[moreSec]||moreSec)}</h2>${body}<p class="m">${esc(msg)}</p>`;
+    return `<div class="pinh"><button class="b" data-a="mback">← Back</button><h2>${esc(LBL[moreSec]||moreSec)}</h2></div>${body}<p class="m">${esc(msg)}</p>`;
   }
   const ts=parts.map(title);
   if(uid)ts.push('Saved foods','My meals');
   const G=[['week','Diary',['Nutrition targets','Saved foods','My meals','Logging streak','Pantry use']],['shop','Shop',['Shopping lists','Pack sizes','Pak’nSave','Saved lists']],['recipes','Recipes',['Recipe categories','Older version']],['imp','General',['Opens on','Account','Apple Watch','Backup/Restore']]];
   const used=new Set(G.flatMap(g=>g[2])),rest=ts.filter(t=>!used.has(t));
   if(rest.length)G[3][2]=G[3][2].concat(rest);
-  return G.map(([ic,nm,its])=>{const r=its.filter(t=>ts.includes(t));return r.length?`<div class="mgh">${ICO[ic]}<span>${nm}</span></div><div class="card mgc">${r.map(t=>`<button class="mgr" data-a="msec" data-id="${esc(t)}"><b>${esc(LBL[t]||t)}</b><span style="color:var(--mut);font-size:20px">›</span></button>`).join('')}</div>`:''}).join('');
+  return G.map(([ic,nm,its])=>{const r=its.filter(t=>ts.includes(t));return r.length?`<section><div class="mgh">${ICO[ic]}<span>${nm}</span></div><div class="card mgc">${r.map(t=>`<button class="mgr" data-a="msec" data-id="${esc(t)}"><b>${esc(LBL[t]||t)}</b><span style="color:var(--mut);font-size:20px">›</span></button>`).join('')}</div></section>`:''}).join('');
 }
 function imp(){return moreV()}
 function impAll(){return imp0().replace(/<div class="card"><b>(Paste a recipe|From a website|From Paprika)<\/b>[\s\S]*?<\/div>/g,'').replace(/<div class="card"><b>Daily nutrition targets<\/b>[\s\S]*?data-a="tsv">Save<\/button><\/div>/,'').replace('<div class="card"><b>Shopping lists</b>',()=>settingsCards()+'<div class="card"><b>Shopping lists</b>')}
@@ -2255,7 +2258,7 @@ let caretT=null;
 document.addEventListener('pointerdown',e=>{caretT=caretBox(e.target)&&document.activeElement!==e.target?e.target:null},true);
 document.addEventListener('click',e=>{const t=caretT;caretT=null;if(t&&e.target===t&&document.activeElement===t)caretEnd(t)});
 function scReveal(){
-  const ae=document.activeElement,sc=$('#sc'),vv=window.visualViewport;if(!ae||!sc||!vv||!sc.contains(ae)||ae.closest('#tp')||!/INPUT|TEXTAREA|SELECT/.test(ae.tagName))return;
+  const ae=document.activeElement,sc=$('#sc'),vv=window.visualViewport;if(!ae||!sc||!vv||!sc.contains(ae)||ae.closest('#tbar,.pinh')||!/INPUT|TEXTAREA|SELECT/.test(ae.tagName))return;
   if(window.innerHeight-vv.height<100)return;
   const er=ae.getBoundingClientRect(),top=vv.offsetTop,bot=top+vv.height;
   if(er.bottom>bot-16||er.top<top+16)sc.scrollTop+=er.top-(top+Math.max(16,(vv.height-Math.min(er.height,vv.height*.6))/3));
