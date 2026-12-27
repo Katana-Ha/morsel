@@ -59,6 +59,13 @@ html,body{height:100%;overflow:hidden;overscroll-behavior:none}
 .swd{position:relative;touch-action:pan-y}
 .swd::after{content:'Delete';display:none;position:absolute;top:0;bottom:0;right:-110px;width:110px;background:#b91c1c;color:#fff;align-items:center;justify-content:center;font-size:14px;border-radius:12px}
 .swd.on::after{display:flex}
+/* Shop rows: a short swipe leaves a round delete button to tap, a long one stretches it and deletes */
+.shc{overflow:hidden}
+.shc .row{min-height:44px;box-sizing:border-box}
+.shc .swd::after{display:none}
+.sdl{position:absolute;left:calc(100% + 10px);top:50%;width:36px;height:36px;margin-top:-18px;padding:0;border:0;border-radius:18px;background:#b91c1c;color:#fff;display:flex;align-items:center;justify-content:center;gap:6px;font:inherit;font-size:14px;font-weight:600;overflow:hidden;white-space:nowrap;cursor:pointer}
+.sdl svg{flex:none;width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.sdl span{display:none}.sdl.go span{display:inline}
 .swe{position:relative;touch-action:pan-y}
 .swe::after{content:'Delete';display:none;position:absolute;top:0;bottom:0;right:-110px;width:110px;background:#b91c1c;color:#fff;align-items:center;justify-content:center;font-size:14px;border-radius:12px}
 .swe.on::after{display:flex}
@@ -696,7 +703,7 @@ function openItem(id){
   const it=shop().find(x=>x.id===id);if(!it)return;
   const st=STORES[STORE],cur=st?stSec(it.n):cat(it.n);
   const opts=st?st.secs.map(([k,h,w])=>`<option value="${k}"${k===cur?' selected':''}>${esc(h+(w?' · '+w:''))}</option>`).join(''):ORD.map(c=>`<option${c===cur?' selected':''}>${esc(c)}</option>`).join('');
-  $('#md').innerHTML=`<div class="card" style="max-width:340px;width:100%"><b>Edit item</b><input id="eit" value="${esc(fmt(it))}"><div class="m" style="margin-top:6px">${st?'Where it is in '+esc(st.name):'Where it sits on the list'}</div><select id="eisec" data-n="${esc(it.n)}" data-c="${esc(cur)}">${opts}</select><button class="b p" data-a="eisv" data-id="${id}">Save</button><button class="b" data-a="tx">Cancel</button></div>`;
+  $('#md').innerHTML=`<div class="card" style="max-width:340px;width:100%"><b>Edit item</b><input id="eit" value="${esc(fmt(it))}"><div class="m" style="margin-top:6px">${st?'Where it is in '+esc(st.name):'Where it sits on the list'}</div><select id="eisec" data-n="${esc(it.n)}" data-c="${esc(cur)}">${opts}</select><button class="b p" data-a="eisv" data-id="${id}">Save</button><button class="b" data-a="tx">Cancel</button><button class="b" data-a="xdel" data-id="${id}">Delete</button></div>`;
   $('#md').style.display='flex';
 }
 function openLS(id){
@@ -1629,12 +1636,12 @@ function lsHead(){
 function shopV(){
   const s=shop(),toP=curList().pantry;
   if(!s.length)return '<p class="m">Nothing on this list yet. Add items above.</p>';
-  const row=i=>`<div class="row swd" data-sw="shop" data-a="tog" data-id="${i.id}" style="cursor:pointer"><input type="checkbox" ${C[i.id]?'checked':''} style="width:22px;height:22px;margin:0;pointer-events:none" tabindex="-1"><span class="${C[i.id]?'done':''}">${esc(fmt(i))}${toP&&P[i.pk]&&!C[i.id]?` <span class="m">· pantry: ${esc(fmt(P[i.pk]))}</span>`:''}</span><button class="b" style="margin-left:auto" data-a="xdel" data-id="${i.id}">✕</button></div>`;
+  const row=i=>`<div class="row swd" data-sw="shop" data-a="tog" data-id="${i.id}" style="cursor:pointer"><input type="checkbox" ${C[i.id]?'checked':''} style="width:22px;height:22px;margin:0;pointer-events:none" tabindex="-1"><span class="${C[i.id]?'done':''}">${esc(fmt(i))}${toP&&P[i.pk]&&!C[i.id]?` <span class="m">· pantry: ${esc(fmt(P[i.pk]))}</span>`:''}</span></div>`;
   const td=s.filter(i=>!C[i.id]),dn=s.filter(i=>C[i.id]);
-  return `<p class="m" style="margin:4px 0">Tap an item to tick it off.${toP?' Ticked items move to your pantry.':''}</p>`
-   +(td.length?(STORES[STORE]?STORES[STORE].secs.filter(([id])=>td.some(i=>stSec(i.n)===id)).map(([id,h,w])=>`<section><h3 class="ash">${esc(h)}${w?` <span>· ${esc(w)}</span>`:''}</h3><div class="card">${td.filter(i=>stSec(i.n)===id).map(row).join('')}</div></section>`).join('')
-      :ORD.filter(c=>td.some(i=>cat(i.n)===c)).map(c=>`<section><h3 class="ash">${esc(c)}</h3><div class="card">${td.filter(i=>cat(i.n)===c).map(row).join('')}</div></section>`).join('')):'<p class="m">Everything is ticked off.</p>')
-   +(dn.length?`<section><h3 class="ash pur">Purchased (${dn.length})</h3><button class="b" style="margin-bottom:8px" data-a="clrp">Clear all purchased</button><div class="card">${dn.map(row).join('')}</div></section>`:'')
+  return `<p class="m" style="margin:4px 0">Tap to tick off${toP?' into your pantry':''}. Swipe left to delete.</p>`
+   +(td.length?(STORES[STORE]?STORES[STORE].secs.filter(([id])=>td.some(i=>stSec(i.n)===id)).map(([id,h,w])=>`<section><h3 class="ash">${esc(h)}${w?` <span>· ${esc(w)}</span>`:''}</h3><div class="card shc">${td.filter(i=>stSec(i.n)===id).map(row).join('')}</div></section>`).join('')
+      :ORD.filter(c=>td.some(i=>cat(i.n)===c)).map(c=>`<section><h3 class="ash">${esc(c)}</h3><div class="card shc">${td.filter(i=>cat(i.n)===c).map(row).join('')}</div></section>`).join('')):'<p class="m">Everything is ticked off.</p>')
+   +(dn.length?`<section><h3 class="ash pur">Purchased (${dn.length})</h3><button class="b" style="margin-bottom:8px" data-a="clrp">Clear all purchased</button><div class="card shc">${dn.map(row).join('')}</div></section>`:'')
    +'';
 }
 function shopV0(){
@@ -1811,7 +1818,7 @@ async function paprika(buf){
 }
 
 document.addEventListener('click',async e=>{
-  if(Date.now()-swT<500)return;
+  if(Date.now()-swT<500&&!e.target.closest('.sdl'))return;
   if((sdOpen||rsd||psd)&&!e.target.closest('.sd,[data-a="xadd"],[data-a="rmenu"],[data-a="padd"]')){sdOpen=false;rsd=false;psd=false;R(true)}
   // the open list or category menu lies over the page: a tap beside it only closes it
   if((lsOpen&&tab==='shop'||rcOpen&&tab==='recipes')&&e.target.closest('#sc')&&!e.target.closest('.lmn,.lsb')){const v=e.target.closest('#v');lsOpen=false;rcOpen=false;R(true);if(v)return}
@@ -2159,7 +2166,7 @@ document.addEventListener('click',async e=>{
   else if(a==='cook'){cookIt(id,mult,false);return}
   else if(a==='ckyes'){$('#md').style.display='none';cookIt(id,1,false);return}
   else if(a==='xadd'){const i=$('#xa'),v=i.value.trim();if(v){xAdd(v);i.value='';i.focus()}else sdOpen=!sdOpen}
-  else if(a==='xdel')rmU(id);
+  else if(a==='xdel'){$('#md').style.display='none';swO=null;rmU(id)}
   else if(a==='clrp')shop().filter(i=>C[i.id]).forEach(i=>rm(i.id));
   else if(a==='hurl'){
     const u=(($('#hu')||{}).value||'').trim().replace(/^(?!https?:\/\/)(?=[\w-]+\.)/i,'https://');
@@ -2315,17 +2322,37 @@ document.addEventListener('focusout',()=>setTimeout(fit,50));
 window.addEventListener('scroll',fit);
 let sw=null,swT=0;
 function askDel(rid){const r=RC[rid]||{};$('#md').innerHTML=`<div class="card" style="max-width:320px;width:100%"><b>Delete this recipe?</b><p class="m">“${esc(r.title)}” will be deleted for everyone using this app. This can’t be undone.</p><button class="b p" style="background:#b91c1c;border-color:#b91c1c" data-a="delgo" data-id="${rid}">Delete</button><button class="b" data-a="tx">Cancel</button></div>`;$('#md').style.display='flex'}
-document.addEventListener('touchstart',e=>{const el=e.target.closest('[data-sw]');if(!el||e.touches.length!==1){sw=null;return}sw={el,x:e.touches[0].clientX,y:e.touches[0].clientY,h:false,dx:0}},{passive:true});
+// Shop rows. swO is the row left open on its round delete button.
+const SWR=46;let swO=null;
+function swBtn(el){let b=el.querySelector('.sdl');if(!b){b=document.createElement('button');b.className='sdl';b.dataset.a='xdel';b.dataset.id=el.dataset.id;b.setAttribute('aria-label','Delete');b.innerHTML=ic('<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/>')+'<span>Delete</span>';el.appendChild(b)}return b}
+const swFull=el=>el.offsetWidth*.5;
+function swDraw(el,dx,ms){
+  const b=swBtn(el),w=Math.max(36,-dx-10),k=Math.min(1,-dx/SWR);
+  el.style.transition=ms?`transform ${ms}ms ease-out`:'none';b.style.transition=ms?`width ${ms}ms ease-out,transform ${ms}ms,opacity ${ms}ms`:'none';
+  el.style.transform=dx?'translateX('+dx+'px)':'';b.style.width=w+'px';b.style.opacity=k;b.style.transform='scale('+(.4+.6*k)+')';
+  b.classList.toggle('go',-dx>=swFull(el))}
+function swShut(el){if(!el)return;if(swO===el)swO=null;swDraw(el,0,200);setTimeout(()=>{if(swO===el||(sw&&sw.el===el))return;const b=el.querySelector('.sdl');if(b)b.remove();el.style.transition=''},220)}
+function swShop(s,act){
+  const el=s.el,id=el.dataset.id;if(!el.isConnected)return; // redrawn mid-swipe
+  if(act&&-s.dx>=swFull(el)){swO=null;swDraw(el,-el.offsetWidth-24,180);setTimeout(()=>{rmU(id);R(true)},180)}
+  else if(act&&-s.dx>SWR/2){swO=el;swDraw(el,-SWR,180)}
+  else swShut(el)}
+// touching anywhere else closes the open row; on the list itself that touch does nothing more
+document.addEventListener('touchstart',e=>{if(!swO)return;if(!swO.isConnected){swO=null;return}if(swO.contains(e.target))return;swShut(swO);if(e.target.closest('#v'))swT=Date.now()+300},{passive:true});
+document.addEventListener('click',e=>{if(swO&&swO.isConnected&&swO.contains(e.target)&&!e.target.closest('.sdl')&&Date.now()-swT>=500){swT=Date.now();swShut(swO)}},true);
+document.addEventListener('touchstart',e=>{const el=e.target.closest('[data-sw]');if(!el||e.touches.length!==1){sw=null;return}sw={el,x:e.touches[0].clientX,y:e.touches[0].clientY,h:false,dx:0,sh:el.dataset.sw==='shop',o:swO===el}},{passive:true});
 document.addEventListener('touchmove',e=>{
   if(!sw)return;const t=e.touches[0],dx=t.clientX-sw.x,dy=t.clientY-sw.y;
-  if(!sw.h){if(Math.abs(dy)>12&&Math.abs(dy)>Math.abs(dx)){sw=null;return}if(dx<-12&&Math.abs(dx)>Math.abs(dy)){sw.h=true;sw.el.classList.add('on');sw.el.style.transition='none'}else return}
+  if(!sw.h){if(Math.abs(dy)>12&&Math.abs(dy)>Math.abs(dx)){sw=null;return}if((dx<-12||sw.o&&dx>12)&&Math.abs(dx)>Math.abs(dy)){sw.h=true;if(sw.sh){sw.x=t.clientX+(sw.o?SWR:0);return}sw.el.classList.add('on');sw.el.style.transition='none'}else return}
+  if(sw.sh){sw.dx=Math.min(0,Math.max(-sw.el.offsetWidth,dx));swDraw(sw.el,sw.dx,0);return}
   sw.dx=Math.min(0,Math.max(-130,dx));sw.el.style.transform='translateX('+sw.dx+'px)';
 },{passive:true});
 function swEnd(act){
   if(!sw)return;const s=sw;sw=null;if(!s.h)return;swT=Date.now();
+  if(s.sh){swShop(s,act);return}
   s.el.style.transition='transform .2s';s.el.style.transform='';
   setTimeout(()=>{s.el.classList.remove('on');s.el.style.transition=''},220);
-  if(act&&s.dx<-90){const id=s.el.dataset.id;if(s.el.dataset.sw==='recipe')askDel(id);else if(s.el.dataset.sw==='entry')delEntry(id);else if(s.el.dataset.sw==='pantry')pantryDel(id);else{rmU(id);R(true)}}
+  if(act&&s.dx<-90){const id=s.el.dataset.id;if(s.el.dataset.sw==='recipe')askDel(id);else if(s.el.dataset.sw==='entry')delEntry(id);else if(s.el.dataset.sw==='pantry')pantryDel(id)}
 }
 document.addEventListener('touchend',()=>swEnd(true));
 document.addEventListener('mousedown',e=>{if(e.target.closest('.sx'))e.preventDefault()});
