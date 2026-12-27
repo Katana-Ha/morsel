@@ -234,7 +234,7 @@ function rcHead(){
   const cs=rcList(),all=rcs(),cur=rcat==='all'||!rcDefs()[rcat]?null:cs.find(c=>c.id===rcat);
   const it=(id,nm,n,on)=>`<button class="lmi" data-a="rcpick" data-id="${esc(id)}"><span class="ck">${on?'✓':''}</span><span>${esc(nm)}</span><span class="m">${n||''}</span></button>`;
   const menu=rcOpen?`<div class="card lmn">${it('all','All recipes',all.length,!cur)}${cs.map(c=>it(c.id,c.name,all.filter(r=>rcOf(r)===c.id).length,cur&&cur.id===c.id)).join('')}</div>`:'';
-  return `<div class="lhd" style="margin-top:10px"><button class="lsb${rcOpen?' op':''}" data-a="rcopen" aria-haspopup="true" aria-expanded="${rcOpen}">${esc(cur?cur.name:'All recipes')}<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></button></div>${menu}`;
+  return `<div class="lhd"><button class="lsb${rcOpen?' op':''}" data-a="rcopen" aria-haspopup="true" aria-expanded="${rcOpen}">${esc(cur?cur.name:'All recipes')}<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></button></div>${menu}`;
 }
 function openRC(id){
   const c=id?rcDefs()[id]||{}:{name:''};
@@ -539,7 +539,7 @@ function R(force){
   else if(sl)h=sl==='choose'?slV():lpV();
   else if(pick&&RC[pick])h=pickV();
   else if(vw&&RC[vw])h=detail();
-  else if(tab==='recipes')h=rcHead()+`<div id="list" style="margin-top:8px">${q.trim()?'':list()}</div>`;
+  else if(tab==='recipes')h=`<div id="list">${q.trim()?'':list()}</div>`;
   else if(tab==='week')h=week();
   else if(tab==='shop')h=shopV();
   else if(tab==='pantry')h=pantryV();
@@ -547,7 +547,7 @@ function R(force){
   if(err)h='<p class="m">'+esc(err)+'</p>'+h;
   if(force||h!==lastV){lastV=h;$('#v').innerHTML=h}panel();fit();afnQ();
   document.querySelectorAll('#v textarea').forEach(grow);
-  {const vk=[tab,edit,vw,pick,rch,sl,impm,dview,afo?1:0,moreSec].join('|');if(vk!==lastVK){lastVK=vk;const sc=$('#sc');if(sc)sc.scrollTop=0}}
+  {const vk=[tab,edit,vw,pick,rch,sl,impm,dview,afo?1:0,moreSec,rcat,cl].join('|');if(vk!==lastVK){lastVK=vk;const sc=$('#sc');if(sc)sc.scrollTop=0}}
   watchSync();
   document.querySelector('main').classList.toggle('wide',!!(db&&!edit&&!pick&&vw&&RC[vw]));
 }
@@ -624,10 +624,10 @@ function stSec(n){const st=STORES[STORE];if(!st)return null;const o=(((S2.store|
 function stPick(){return `<select id="storesel" aria-label="Store" style="width:auto;max-width:52%;margin:0 0 0 auto;padding:4px 18px 4px 0;font:inherit;font-size:14px;color:var(--mut);border:0;border-radius:0;box-shadow:none;outline:0;-webkit-appearance:none;appearance:none;background:transparent url(&quot;data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23888' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E&quot;) no-repeat right center/14px;text-align:right;cursor:pointer"><option value=""${STORE?'':' selected'}>No store</option>${Object.entries(STORES).map(([k,v])=>`<option value="${k}"${k===STORE?' selected':''}>${esc(v.name)}</option>`).join('')}</select>`}
 document.addEventListener('change',e=>{if(e.target.id==='storesel'){STORE=e.target.value;try{localStorage.setItem('rbstore',STORE)}catch(x){}R(true)}});
 let lastNav='',lastBar='',lastTpH='',lastTpA='';
-// Shop's fixed header. The list name and the add box are drawn separately, so a redraw never touches what's being typed.
+// The fixed header of Shop and Recipes. The list name and the add box are drawn separately, so a redraw never touches what's being typed.
 function topBar(){
-  const a=shopBar(),h=a?lsHead():'',tp=$('#tp');
-  if(!a){if(lastTpA){lastTpA=lastTpH='';tp.innerHTML=''}}
+  const a=shopBar(),rl=tab==='recipes'&&db&&!edit&&!nc&&!impm&&!rch&&!sl&&!(pick&&RC[pick])&&!(vw&&RC[vw]),h=a?lsHead():rl?rcHead():'',tp=$('#tp');
+  if(!h){if(lastTpH){lastTpA=lastTpH='';tp.innerHTML=''}}
   else{
     if(!tp.firstChild)tp.innerHTML='<div></div><div></div>';
     if(h!==lastTpH){lastTpH=h;tp.firstChild.innerHTML=h}
@@ -1803,8 +1803,8 @@ async function paprika(buf){
 document.addEventListener('click',async e=>{
   if(Date.now()-swT<500)return;
   if((sdOpen||rsd||psd)&&!e.target.closest('.sd,[data-a="xadd"],[data-a="rmenu"],[data-a="padd"]')){sdOpen=false;rsd=false;psd=false;R(true)}
-  // the open list menu lies over the shopping list: a tap beside it only closes it
-  if(lsOpen&&tab==='shop'&&e.target.closest('#sc')&&!e.target.closest('.lmn,.lsb')){const v=e.target.closest('#v');lsOpen=false;R(true);if(v)return}
+  // the open list or category menu lies over the page: a tap beside it only closes it
+  if((lsOpen&&tab==='shop'||rcOpen&&tab==='recipes')&&e.target.closest('#sc')&&!e.target.closest('.lmn,.lsb')){const v=e.target.closest('#v');lsOpen=false;rcOpen=false;R(true);if(v)return}
   const b=e.target.closest('[data-a]');if(!b||b.tagName==='INPUT')return;
   let a=b.dataset.a;const id=b.dataset.id;
   if(a==='madd'&&afo){snapAf();afo.mid=id;a='afadd2'}
