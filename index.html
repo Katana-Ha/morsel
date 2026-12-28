@@ -96,6 +96,13 @@ html.un .fab{transform:translateY(-58px)}
 #bar .addbar,#tbar .addbar{display:flex;gap:8px;align-items:center;max-width:640px;margin:0 auto}
 #bar .addbar input,#tbar .addbar input{flex:1;margin:0;max-width:none}
 #bar .addbar button,#tbar .addbar button{flex:none;width:44px;height:44px;border-radius:50%;background:var(--ac);color:#fff;border:0;display:flex;align-items:center;justify-content:center;padding:0}
+.igl{display:flex;align-items:flex-start;gap:8px;padding:2px 0;cursor:pointer}
+.igl>span{flex:1;min-width:0;white-space:pre-wrap;overflow-wrap:anywhere}
+.igl.used>span{text-decoration:line-through;color:var(--mut);opacity:.75}
+.swm .igl>span{text-decoration:underline dotted var(--ac);text-underline-offset:4px}
+button.b.swb{margin:0;padding:5px 10px;display:inline-flex;align-items:center;gap:6px}
+.swb svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+a.b.swc{display:block;text-align:center;margin:12px 0 0;padding:9px 12px;border-radius:8px;background:var(--ac);color:#fff;font-size:14px;text-decoration:none}
 .rtb{display:flex;flex-wrap:wrap;gap:4px 6px}.rtb button.b{flex:none;margin:4px 0 0;padding:8px 10px}
 .pl{flex:none;width:44px;height:44px;border-radius:50%;border:0;background:var(--ac);color:#fff;display:flex;align-items:center;justify-content:center;padding:0}
 .row.swd{padding:2px 0;font-size:15px}
@@ -1391,7 +1398,7 @@ async function saveFile(name,text,type='application/json'){
 function buildBackup(){
   const arr=o=>Object.entries(o).map(([id,v])=>Object.assign({id},v));
   const di=Object.entries(DI).map(([id,v])=>Object.assign({id},v));
-  return{app:'recipe-box',version:2,exported:new Date().toISOString(),recipes:arr(RC),pantry:arr(P),extras:arr(X),lists:arr(LS),settings:{usuals:S2.usuals||null,cats:S2.cats||null,store:S2.store||null,shoplists:S2.shoplists||null,rcats:S2.rcats||null,shophist:S2.shophist||null},diary:{foods:di.filter(e=>e.k==='food'),meals:di.filter(e=>e.k==='meal'),entries:di.filter(e=>e.k==='e'),targets:DI.targets||null,prefs:DI.prefs||null,streak:DI.streak||null}};
+  return{app:'recipe-box',version:2,exported:new Date().toISOString(),recipes:arr(RC),pantry:arr(P),extras:arr(X),lists:arr(LS),settings:{usuals:S2.usuals||null,cats:S2.cats||null,store:S2.store||null,shoplists:S2.shoplists||null,rcats:S2.rcats||null,shophist:S2.shophist||null,swaps:S2.swaps||null},diary:{foods:di.filter(e=>e.k==='food'),meals:di.filter(e=>e.k==='meal'),entries:di.filter(e=>e.k==='e'),targets:DI.targets||null,prefs:DI.prefs||null,streak:DI.streak||null}};
 }
 async function restoreAll(o){
   const strip=x=>{const y=Object.assign({},x);delete y.id;return y};
@@ -1407,6 +1414,7 @@ async function restoreAll(o){
   const st=o.settings||{};
   if(st.usuals&&!S2.usuals)jobs.push(db.doc('settings/usuals').set(st.usuals));
   if(st.cats&&!S2.cats)jobs.push(db.doc('settings/cats').set(st.cats));
+  if(st.swaps)jobs.push(db.doc('settings/swaps').set(Object.assign({},st.swaps,S2.swaps||{})));
   if(st.shophist)jobs.push(db.doc('settings/shophist').set(Object.assign({},st.shophist,S2.shophist||{})));
   if(st.store&&!S2.store)jobs.push(db.doc('settings/store').set(st.store));
   if(st.rcats&&st.rcats.cats&&!S2.rcats)jobs.push(db.doc('settings/rcats').set(st.rcats));
@@ -1573,6 +1581,277 @@ function tickT(){
 setInterval(tickT,500);
 function pLines(r){return(r.ing||'').split('\n').map(x=>x.trim()).filter(Boolean)}
 const pItems=r=>expandLines(pLines(r),0).filter(l=>!/:\s*$/.test(l));
+// ---- Ingredient swaps ----
+// One line each: names | not when it's this kind | amount the swaps are for | swaps split by ;
+// "=1 kefir" is the same amount of kefir (=0.5 half as much). ~ starts a note.
+const SWAPS=`buttermilk||1 cup|1 cup milk + 1 tbsp lemon juice~Stir and leave 5 minutes;=1 plain yoghurt~Thin with a splash of milk;=1 kefir
+milk|coconut,almond,oat,soy,rice,condensed,evaporated,powdered,dried,butter|1 cup|=1 oat milk;=1 soy milk;0.5 cup evaporated milk + 0.5 cup water
+evaporated milk||1 cup|=1 cream~Richer;=1 milk~Thinner, simmer it down if you can
+condensed milk,sweetened condensed milk|||=1 condensed coconut milk~Dairy free
+cream,heavy cream,whipping cream,thickened cream,double cream|ice,sour,coconut,creme,custard,cooking,shaving|1 cup|0.75 cup milk + 0.25 cup butter~Melt the butter in. Won't whip;=1 coconut cream~Whips when chilled;=1 evaporated milk~For sauces and soups
+cooking cream,light cream||1 cup|=1 cream;=1 evaporated milk
+sour cream|||=1 Greek yoghurt;=1 crème fraîche
+crème fraîche,creme fraiche|||=1 sour cream~Add off the heat so it doesn't split;=1 mascarpone~Thicker
+Greek yoghurt|||=1 sour cream;=1 plain yoghurt~Strain it if you need it thick
+yoghurt,plain yoghurt,natural yoghurt|Greek,coconut||=1 Greek yoghurt~Thin with a little milk;=1 sour cream;=1 coconut yoghurt~Dairy free
+cream cheese|||=1 mascarpone;=1 ricotta~Blend until smooth
+mascarpone|||=1 cream cheese~A little tangier
+ricotta|||=1 cottage cheese~Blend until smooth;=1 cream cheese~Richer
+cottage cheese|||=1 ricotta
+butter,unsalted butter,salted butter|peanut,almond,nut,cashew,apple,cocoa,seed||=1 margarine~For baking;=0.8 olive oil~For frying and simple baking, not for creaming
+margarine|||=1 butter
+ghee|||=1 butter~Burns sooner;=1 coconut oil;=1 vegetable oil
+lard,shortening|||=1 butter~Softer, richer result;=1 coconut oil
+parmesan,parmesan cheese,parmigiano reggiano|||=1 grana padano;=1 pecorino~Saltier, use a little less;=0.5 nutritional yeast~Dairy free
+mozzarella,mozzarella cheese|||=1 provolone;=1 edam cheese~Melts well, stronger taste
+cheddar,cheddar cheese,tasty cheese,cheese|cream,cottage,goat,blue,parmesan,mozzarella,feta||=1 colby cheese;=1 edam cheese;=1 gruyere
+gruyere,gruyere cheese|||=1 Swiss cheese;=1 cheddar cheese
+feta,feta cheese|||=1 goat cheese~Creamier;=1 halloumi~Fry it first
+goat cheese,goats cheese|||=1 feta~Saltier;=1 cream cheese~Milder
+blue cheese|||=1 feta~Milder and tangier
+halloumi|||=1 paneer;=1 firm tofu~Add salt
+paneer|||=1 halloumi~Saltier;=1 firm tofu
+egg|noodle|1|1 tbsp ground flaxseed + 3 tbsp water~For baking. Leave 5 minutes to thicken;0.25 cup apple sauce~For cakes and muffins;0.25 cup mashed banana~For cakes, tastes of banana;3 tbsp aquafaba~The liquid from a can of chickpeas
+egg white||1|2 tbsp aquafaba~Whips like egg white
+egg yolk||1|1 tbsp cream~To enrich a sauce, won't thicken as well
+mayonnaise,mayo|||=1 Greek yoghurt~Lighter and tangier;=1 sour cream
+self raising flour,self-raising flour,self rising flour||1 cup|1 cup plain flour + 2 tsp baking powder
+flour,plain flour,standard flour,all-purpose flour,all purpose flour,high grade flour,bread flour|almond,rice,corn,coconut,chickpea,rye,wholemeal,raising,tapioca,potato,buckwheat,spelt,free||=1 gluten free flour blend~Best in cakes and biscuits;=1 spelt flour~Contains gluten
+wholemeal flour,whole wheat flour|||=1 plain flour~Use a little less liquid
+almond flour,almond meal,ground almonds|||=1 ground hazelnuts;=1 ground sunflower seeds~Nut free
+cornflour,cornstarch||1 tbsp|2 tbsp plain flour~For thickening, cook it a bit longer;=1 arrowroot;=1 tapioca flour
+arrowroot,tapioca flour,tapioca starch,potato starch|||=1 cornflour
+baking powder||1 tsp|0.25 tsp baking soda + 0.5 tsp cream of tartar
+baking soda,bicarbonate of soda,bicarb soda,bicarb||1 tsp|3 tsp baking powder~Tastes milder, may brown less
+cream of tartar||1 tsp|2 tsp lemon juice;2 tsp white vinegar
+instant yeast,instant dried yeast,breadmaker yeast||1 tsp|1.25 tsp active dried yeast~Froth it in warm water first
+yeast,dried yeast,dry yeast,active dried yeast,active dry yeast|nutritional,instant,fresh|1 tsp|0.75 tsp instant yeast~Goes straight in with the flour
+nutritional yeast|||=1 parmesan~Not dairy free
+gelatine,gelatin,gelatine powder||1 tbsp|1 tsp agar powder~Vegetarian. Needs boiling, sets firmer
+vanilla,vanilla extract,vanilla essence||1 tsp|=1 maple syrup;=1 vanilla paste
+vanilla bean,vanilla pod||1|1 tsp vanilla extract;1 tsp vanilla paste
+cocoa,cocoa powder|||=1 cacao powder~More bitter
+dark chocolate,chocolate,baking chocolate|white,milk,drinking,hot|30 g|3 tbsp cocoa powder + 1 tbsp butter;=1 chocolate chips
+chocolate chips|||=1 dark chocolate~Chop it up;=1 raisins
+sugar,white sugar,caster sugar,castor sugar,granulated sugar|brown,icing,coconut,palm,raw,vanilla||=1 brown sugar~Darker and more moist;=1 coconut sugar~Tastes like caramel;=0.75 honey~By volume. Use a little less liquid in baking
+raw sugar|||=1 white sugar;=1 brown sugar
+brown sugar,soft brown sugar,dark brown sugar,light brown sugar||1 cup|1 cup white sugar + 1 tbsp golden syrup~Or treacle, for a darker sugar;=1 coconut sugar
+icing sugar,powdered sugar,confectioners sugar||1.75 cup|1 cup white sugar + 1 tbsp cornflour~Blitz to a fine powder
+palm sugar|||=1 brown sugar;=1 coconut sugar
+honey|||=1 maple syrup;=1 golden syrup
+maple syrup|||=1 honey;=1 golden syrup~Thicker
+golden syrup|||=1 honey;=1 maple syrup~Thinner
+treacle,molasses|||=1 golden syrup~Milder
+coconut milk||1 cup|0.75 cup coconut cream + 0.25 cup water;=1 cream~Loses the coconut taste
+coconut cream|||=1 coconut milk~Thinner, simmer it down;=1 cream~Loses the coconut taste
+olive oil,extra virgin olive oil|||=1 avocado oil;=1 vegetable oil
+vegetable oil,oil,canola oil,sunflower oil,neutral oil,rice bran oil,cooking oil|olive,sesame,coconut,truffle,peanut,avocado,chilli||=1 olive oil~Light olive oil is best for baking;=1 avocado oil;=1 butter~Melted, for baking
+sesame oil,toasted sesame oil|||=1 peanut oil~Add toasted sesame seeds for the taste
+coconut oil|||=1 butter;=1 vegetable oil
+peanut oil|||=1 vegetable oil~Nut free
+chicken stock,vegetable stock,stock,chicken broth,vegetable broth,broth|beef,fish||1 cup water + 1 tsp stock powder;=1 vegetable stock;=1 chicken stock
+beef stock,beef broth|||=1 chicken stock~Add a dash of soy sauce;=1 mushroom stock
+fish stock|||=1 vegetable stock~Add a dash of fish sauce;=1 chicken stock
+white wine,dry white wine|vinegar|1 cup|1 cup chicken stock + 1 tbsp white wine vinegar
+red wine,dry red wine|vinegar|1 cup|1 cup beef stock + 1 tbsp red wine vinegar
+lemon juice|||=1 lime juice;=0.5 white vinegar~Sharper
+lime juice|||=1 lemon juice
+lemon||1|3 tbsp lemon juice~Bottled is fine;1.5 limes
+lime||1|2 tbsp lime juice~Bottled is fine;0.5 lemons
+lemon zest,lemon rind|||=1 lime zest;=1 orange zest
+white wine vinegar|||=1 apple cider vinegar;=1 rice vinegar~Milder
+red wine vinegar|||=1 white wine vinegar;=1 balsamic vinegar~Sweeter
+apple cider vinegar,cider vinegar|||=1 white wine vinegar;=1 lemon juice
+white vinegar,vinegar|wine,cider,rice,balsamic,malt||=1 apple cider vinegar;=2 lemon juice
+rice vinegar,rice wine vinegar|||=1 apple cider vinegar~Add a pinch of sugar;=1 white wine vinegar~Add a pinch of sugar
+balsamic vinegar||1 tbsp|1 tbsp red wine vinegar + 0.5 tsp brown sugar
+mirin||1 tbsp|1 tbsp rice vinegar + 0.5 tsp sugar
+soy sauce,light soy sauce|||=1 tamari~Usually gluten free, check the label;=1 coconut aminos~Sweeter, less salty
+dark soy sauce||1 tbsp|1 tbsp soy sauce + 0.25 tsp golden syrup
+tamari|||=1 soy sauce~Contains gluten
+fish sauce|||=1 soy sauce~Add a squeeze of lime
+oyster sauce|||=1 hoisin sauce~Sweeter;1 tbsp soy sauce + 0.5 tsp sugar~Thinner
+hoisin sauce,hoisin||1 tbsp|1 tbsp soy sauce + 1 tsp peanut butter + 1 tsp honey;=1 oyster sauce~Saltier, less sweet
+worcestershire sauce|||=1 soy sauce~Add a dash of vinegar
+sweet chilli sauce||1 tbsp|1 tbsp honey + 0.25 tsp chilli flakes
+sriracha,chilli sauce|sweet||=1 sambal oelek;=1 hot sauce~Thinner and sharper
+gochujang||1 tbsp|2 tsp miso paste + 1 tsp sriracha
+miso,miso paste,white miso|||=1 soy sauce~Saltier and thinner, start with half
+tomato paste,tomato puree|||=3 passata~Simmer it down;=1 tomato sauce~Sweeter
+passata,tomato passata|||=1 chopped tomatoes~Tinned, blitzed until smooth
+chopped tomatoes,tinned tomatoes,canned tomatoes,crushed tomatoes,diced tomatoes|||=1 passata~Smoother;=1 fresh tomatoes~Cook a little longer
+tomato sauce,ketchup||1 tbsp|1 tbsp tomato paste + 0.5 tsp sugar + 0.5 tsp vinegar~Loosen with a little water
+pasta sauce|||=1 passata~Add garlic and dried herbs
+dijon mustard,mustard|powder,seed,wholegrain|1 tbsp|=1 wholegrain mustard;1 tsp mustard powder + 2 tsp water
+wholegrain mustard|||=1 dijon mustard
+mustard powder||1 tsp|1 tbsp dijon mustard
+tahini|||=1 cashew butter;=1 peanut butter~Stronger taste
+peanut butter|||=1 almond butter;=1 tahini~Nut free, contains sesame;=1 sunflower seed butter~Nut free
+garlic,garlic clove|powder,salt|1 clove|0.25 tsp garlic powder;1 tsp minced garlic~From a jar
+garlic powder||0.25 tsp|1 clove garlic
+ginger,fresh ginger,root ginger|ground,crystallised|1 tbsp|0.25 tsp ground ginger~Milder, less fresh
+ground ginger||0.25 tsp|1 tbsp fresh ginger
+onion,brown onion,white onion,yellow onion|spring,red,green|1|3 shallots;1 leek;1 tbsp onion powder
+red onion||1|1 brown onion~Stronger raw;3 shallots
+shallot||3|1 onion~A small one
+spring onion,green onion,scallion||1|1 tbsp chives~Milder;2 tbsp red onion~Finely sliced
+leek||1|1 onion
+chilli,red chilli,green chilli,chili,red chili,jalapeno|sweet|1|0.5 tsp chilli flakes;0.25 tsp cayenne pepper
+chilli flakes,chili flakes,red pepper flakes||1 tsp|0.5 tsp cayenne pepper;=1 chilli powder~Heat varies by brand
+cayenne pepper,cayenne|||=1 chilli powder~Usually milder;=2 chilli flakes
+chilli powder,chili powder|||=0.5 cayenne pepper~Hotter;=1 paprika~No heat
+cumin,ground cumin|seed||=1 ground coriander~Milder;=0.5 caraway
+cumin seed||1 tsp|0.75 tsp ground cumin
+ground coriander|||=1 ground cumin~Earthier
+paprika,sweet paprika|smoked||=1 smoked paprika~Smoky
+smoked paprika|||=1 paprika~Add a pinch of cumin
+turmeric,ground turmeric|||=1 curry powder~For colour and taste
+saffron|||=1 turmeric~A tiny pinch, for colour only
+cinnamon,ground cinnamon|||=1 mixed spice;=0.25 nutmeg
+nutmeg,ground nutmeg|||=1 mace;=1 mixed spice
+mixed spice|||=1 cinnamon~Add a pinch of nutmeg
+allspice||1 tsp|0.5 tsp cinnamon + 0.25 tsp nutmeg + 0.25 tsp ground cloves
+cardamom,ground cardamom||1 tsp|0.5 tsp cinnamon + 0.5 tsp nutmeg
+garam masala||1 tsp|0.5 tsp ground cumin + 0.25 tsp ground coriander + 0.25 tsp cinnamon;=1 curry powder~Different taste, adds turmeric
+curry powder||1 tsp|0.5 tsp ground cumin + 0.25 tsp ground coriander + 0.25 tsp turmeric
+five spice,chinese five spice||1 tsp|0.5 tsp cinnamon + 0.25 tsp ground cloves + 0.25 tsp fennel seeds~Crush the seeds
+italian herbs,mixed herbs,dried mixed herbs||1 tsp|0.5 tsp dried oregano + 0.25 tsp dried basil + 0.25 tsp dried thyme
+dried basil,dried oregano,dried thyme,dried rosemary,dried parsley,dried sage,dried dill||1 tsp|1 tbsp the same herb, fresh~Add near the end;=1 mixed herbs
+basil,fresh basil|dried,thai|1 tbsp|1 tsp dried basil;=1 oregano~Stronger, use less
+parsley,fresh parsley,flat leaf parsley|dried|1 tbsp|1 tsp dried parsley;=1 coriander~Stronger
+coriander,fresh coriander,cilantro|ground,seed||=1 parsley~Add a squeeze of lime
+thyme,fresh thyme|dried|1 tbsp|1 tsp dried thyme;=1 oregano
+oregano,fresh oregano|dried|1 tbsp|1 tsp dried oregano;=1 marjoram
+rosemary,fresh rosemary|dried|1 tbsp|1 tsp dried rosemary;=1 thyme
+mint,fresh mint|dried|1 tbsp|1 tsp dried mint;=1 basil
+dill,fresh dill|dried|1 tbsp|1 tsp dried dill;=1 fennel fronds
+sage,fresh sage|dried|1 tbsp|1 tsp dried sage;=1 thyme
+chives|||=1 spring onions~The green tops
+breadcrumb,panko,panko breadcrumb,dried breadcrumb|||=1 crushed crackers;=1 rolled oats~Blitz them briefly;=1 crushed cornflakes
+rolled oats,oats|||=1 quinoa flakes~Gluten free
+rice,white rice,basmati rice,jasmine rice,long grain rice|arborio,brown,cauliflower||=1 quinoa;=1 brown rice~Takes about twice as long;=1 couscous~Contains gluten
+arborio rice,risotto rice|||=1 pearl barley~Takes longer, contains gluten;=1 sushi rice
+couscous|||=1 quinoa~Gluten free;=1 bulgur wheat
+quinoa|||=1 couscous~Contains gluten;=1 rice
+pasta,spaghetti,penne,fettuccine,fusilli,linguine,macaroni|||=1 gluten free pasta;=1 rice noodles
+egg noodles,noodles|rice||=1 rice noodles~Gluten free;=1 spaghetti
+rice noodles|||=1 egg noodles~Contains gluten
+beef mince,mince,minced beef,ground beef|pork,lamb,chicken,turkey||=1 lamb mince;=1 pork mince;=1 cooked lentils~Vegetarian
+lamb mince|||=1 beef mince
+pork mince|||=1 chicken mince;=1 beef mince
+chicken mince|||=1 turkey mince;=1 pork mince
+chicken breast,chicken|||=1 chicken thighs~Juicier, cook a little longer;=1 turkey breast;=1 firm tofu~Vegetarian
+chicken thigh|||=1 chicken breast~Cook a little less, it dries out
+bacon,streaky bacon,pancetta|||=1 ham;=1 prosciutto;=1 smoked tofu~Vegetarian
+ham|||=1 bacon~Cook it first;=1 smoked turkey
+chorizo|||=1 spicy sausage;=1 bacon~Add smoked paprika
+sausage|||=1 vegetarian sausages;=1 pork mince~Add salt and herbs
+beef steak,steak,beef|||=1 lamb;=1 portobello mushrooms~Vegetarian
+lamb,lamb leg,lamb shoulder|||=1 beef~The same style of cut
+pork,pork loin,pork fillet|||=1 chicken thighs~Cook to suit
+prawn,shrimp|||=1 white fish~In chunks;=1 scallops;=1 chicken breast~Cook longer
+salmon,salmon fillet|smoked||=1 trout;=1 kingfish
+fish,white fish,fish fillet,snapper,cod,tarakihi,hoki,gurnard|||=1 salmon~Richer;=1 prawns
+tuna,canned tuna,tinned tuna|||=1 canned salmon;=1 chickpeas~Vegetarian, lightly mashed
+tofu,firm tofu|silken||=1 tempeh;=1 paneer~Contains dairy;=1 chicken breast
+silken tofu|||=1 plain yoghurt~In sauces and smoothies
+kidney beans,black beans,cannellini beans,butter beans,white beans,borlotti beans,pinto beans|||=1 chickpeas;=1 cooked lentils
+chickpea|||=1 cannellini beans;=1 cooked lentils
+lentil,red lentil,green lentil,brown lentil|||=1 split peas~Take longer;=1 chickpeas~Cooked or canned
+green beans|||=1 asparagus;=1 sugar snap peas
+pea,frozen peas|snap,snow,split||=1 edamame beans;=1 corn kernels
+corn,sweetcorn,corn kernels|||=1 peas
+potato|sweet||=1 kumara~Sweeter, cooks faster;=1 parsnips
+kumara,sweet potato|||=1 pumpkin;=1 potatoes;=1 carrots
+pumpkin,butternut squash,butternut,buttercup squash|||=1 kumara;=1 carrots
+carrot|||=1 parsnips;=1 kumara
+courgette,zucchini|||=1 eggplant;=1 marrow
+eggplant,aubergine|||=1 courgettes;=1 mushrooms
+capsicum,red capsicum,green capsicum,yellow capsicum,bell pepper,red pepper,green pepper|||=1 courgettes~Milder;=1 roasted red peppers~From a jar
+mushroom,button mushroom,portobello mushroom|||=1 eggplant;=1 courgettes
+spinach,baby spinach|||=1 silverbeet~Cook a little longer;=1 kale~Cook longer;=1 rocket~In salads
+silverbeet,kale,cavolo nero|||=1 spinach~Cooks faster
+rocket,arugula|||=1 baby spinach~Milder;=1 watercress
+lettuce,cos lettuce,iceberg lettuce|||=1 baby spinach;=1 cabbage~Finely shredded
+broccoli,broccolini|||=1 cauliflower;=1 green beans
+cauliflower|||=1 broccoli
+cabbage,red cabbage,white cabbage|||=1 brussels sprouts~Shredded;=1 bok choy~Cooks faster
+bok choy,pak choy|||=1 spinach;=1 silverbeet
+celery|||=1 fennel~Tastes of aniseed;=1 carrots
+pine nut|||=1 slivered almonds;=1 cashews;=1 sunflower seeds~Nut free
+almond,slivered almond,flaked almond|||=1 cashews;=1 pumpkin seeds~Nut free
+cashew|||=1 almonds;=1 sunflower seeds~Nut free
+walnut|||=1 pecans;=1 pumpkin seeds~Nut free
+pecan|||=1 walnuts
+peanut|||=1 cashews;=1 sunflower seeds~Nut free
+raisin,sultana,currant|||=1 dried cranberries;=1 chopped dates
+date,medjool date|||=1 dried apricots;=1 raisins
+apple sauce,applesauce|||=1 mashed banana~Tastes of banana
+blueberry,raspberry,strawberry,mixed berries|dried||=1 frozen berries~Add from frozen, extra juicy
+tortilla,wrap|||=1 flatbreads;=1 lettuce leaves~Low carb`;
+let swIx=null;
+const swK=n=>shKey(String(n||'').replace(/-/g,' '));
+function swIndex(){
+  if(swIx)return swIx;swIx=[];
+  SWAPS.split('\n').forEach(l=>{const [a,x,b,w]=l.split('|'),e={id:sid(swK(a.split(',')[0])),not:x?x.split(',').map(swK):[],base:b,sw:w.split(';')};a.split(',').forEach(n=>swIx.push({k:swK(n),e}))});
+  return swIx}
+const SWPREP=/\s+(finely|roughly|thinly|freshly|chopped|sliced|diced|minced|crushed|grated|peeled|softened|melted|beaten|cubed|shredded|drained|rinsed|halved|toasted|sifted|packed|cooked|uncooked|leaves|leaf|sprigs?|to taste|to serve|for \w+|optional|or so)$/i;
+function swLine(l){
+  l=String(l||'').replace(/\[\[(.+?)\]\]/g,'$1').replace(/½/g,' 1/2').replace(/¼/g,' 1/4').replace(/¾/g,' 3/4').replace(/\btablespoons?\b|\btbs\b/gi,'tbsp').replace(/\bteaspoons?\b/gi,'tsp').trim();
+  const p=parseIng(l);p.n=p.n.replace(/^[-–]\s*\d+(?:[./]\d+)?\s*/,'');
+  if(!p.u){const m=p.n.match(/^([a-z]+)\.?\s+(.*)$/i);if(m&&U[m[1].toLowerCase()]){p.u=U[m[1].toLowerCase()];p.n=m[2]}}
+  const all=p.n.replace(/\([^)]*\)/g,' ').replace(/\s+/g,' ').trim(),cut=t=>{t=t.trim();for(let i=0;i<4&&SWPREP.test(t);i++)t=t.replace(SWPREP,'').trim();return t.replace(/^of\s+/i,'')};
+  p.name=cut(all.split(/,|\s+or\s+|\s\/\s|;/i)[0])||all;p.alt=cut(all.replace(/,/g,' '));return p}
+function swFind(p){
+  for(const n of [p.name,p.alt]){const k=' '+swK(n);let best=null;
+    for(const o of swIndex())if(k.endsWith(' '+o.k)&&(!best||o.k.length>best.k.length)){const rest=k.slice(0,k.length-o.k.length);if(!o.e.not.some(x=>(rest+' ').includes(' '+x+' ')))best=o}
+    if(best)return best.e}
+  return null}
+const SWML={tsp:5,tbsp:15,cup:250,ml:1,l:1000},SWG={g:1,kg:1000,oz:28.35,lb:453.6};
+function swAmt(q,u){
+  if(u==='tsp'&&q>=3){q/=3;u='tbsp'}if(u==='cup'&&q<.24){q=q*250/15;u='tbsp'}if(u==='tbsp'&&q<.49){q*=3;u='tsp'}
+  if(/^(g|ml)$/.test(u))return (q>=10?Math.round(q):Math.round(q*10)/10)+' '+u;
+  if(/^(kg|l|oz|lb)$/.test(u))return Math.round(q*100)/100+' '+u;
+  const w=Math.floor(q+.04),d=q-w,fs=[[0,''],[.125,'⅛'],[.25,'¼'],[1/3,'⅓'],[.5,'½'],[2/3,'⅔'],[.75,'¾']],b=(q>=2&&u!=='cup'?[fs[0],fs[4]]:fs).reduce((a,c)=>Math.abs(c[0]-d)<Math.abs(a[0]-d)?c:a);
+  if(d>.8){return swAmt(w+1,u)}
+  if(u==='cup'&&q<1&&Math.abs(b[0]-d)/q>.06)return swAmt(Math.round(q*500/15)/2,'tbsp');
+  const t=(w||'')+b[1]||'⅛';return t+(u?' '+u+(u==='cup'&&q>1.04?'s':''):'')}
+// amount and name together, with the name made plural or single to suit
+function swTxt(q,u,n){if(!u&&!/(tofu|kumara|paneer|ham|prosciutto|fish|beef|pork|lamb|mince|trout|kingfish|salmon|silverbeet|kale|rocket|spinach|cabbage|fennel|marrow)$/i.test(n)){if(q>1&&!/s$/i.test(n))n+='s';else if(q<=1)n=n.replace(/oes$/,'o').replace(/([^s])s$/,'$1')}return swAmt(q,u)+' '+n}
+// the swaps for one line: [{t:text, note, have, own}]
+function swList(p,e){
+  const out=[],have=new Set(Object.values(P).map(x=>swPan(x.n)));
+  const inP=ns=>ns.length&&ns.every(n=>have.has(swPan(n)));
+  if(e)e.sw.forEach(w=>{const [t0,note]=w.split('~'),m=t0.match(/^=([\d.]+)\s+(.*)$/);let t,ns;
+    if(m){ns=[m[2]];t=p.q!=null?swTxt(p.q*m[1],p.u,m[2]):(+m[1]===1?m[2]:+m[1]<1?m[2]+' (use less)':m[2]+' (use more)')}
+    else{const b=parseIng(e.base||''),pu=p.u||'',parts=t0.split(' + ').map(parseIng);let f=null;
+      if(e.base&&p.q!=null){if(b.u===pu||!pu&&b.u==='clove')f=p.q/b.q;else if(SWML[b.u]&&SWML[pu])f=p.q*SWML[pu]/(b.q*SWML[b.u]);else if(SWG[b.u]&&SWG[pu])f=p.q*SWG[pu]/(b.q*SWG[b.u])}
+      t=(f==null&&e.base?'For '+swAmt(b.q,b.u)+': ':'')+parts.map(x=>{const q=x.q*(f==null?1:f);return x.u==='cup'&&/^(ml|l)$/.test(pu)&&f!=null?swTxt(q*250,'ml',x.n):swTxt(q,x.u,x.n)}).join(' + ');ns=parts.map(x=>x.n).filter(n=>n!=='water')}
+    out.push({t,note,have:inP(ns)})});
+  const o=(S2.swaps||{})[swId(p,e)];
+  return ((o&&o.s)||[]).map((t,i)=>({t,own:i+1,have:inP([swLine(t).name])})).concat(out).sort((a,b)=>(b.own?1:0)-(a.own?1:0)||(b.have?1:0)-(a.have?1:0))}
+const swPan=n=>swK(swLine(n).name).replace(/\b(fresh|plain|natural|extra|virgin|light|free|range|organic|large|small|nz|new zealand|cooked|ground|dried|standard|unsalted|salted)\b/g,'').replace(/\s+/g,' ').trim();
+const swId=(p,e)=>e?e.id:sid(swK(p.name));
+let swL='',swM=null; // swM: the recipe where the next tap on an ingredient opens its swaps
+function swMode(on){swM=on?vw:null;const b=$('#swb'),h=$('#swh'),l=$('#igs');if(b){b.classList.toggle('p',on);b.setAttribute('aria-pressed',on)}if(h)h.style.display=on?'':'none';if(l)l.classList.toggle('swm',on)}
+function openSwap(line){
+  swL=line;const p=swLine(line),e=swFind(p),ls=swList(p,e),r=RC[vw]||{},plain=line.replace(/\[\[(.+?)\]\]/g,'$1');
+  const ask='What can I use instead of “'+plain+'” in this recipe? Give me up to four alternatives with amounts, best first, and say briefly how each one changes the result.\n\nRecipe: '+(r.title||'')+'\nIngredients:\n'+String(r.ing||'').replace(/\[\[(.+?)\]\]/g,'$1').slice(0,1500);
+  const row=w=>`<div style="display:flex;align-items:center;gap:10px;padding:9px 0;border-top:1px solid var(--bd)"><div style="flex:1;min-width:0"><div>${esc(w.t)}</div>${w.note||w.own?`<div class="m">${esc(w.note||'Your own')}</div>`:''}${w.have?'<div class="m" style="color:var(--ac)">✓ In your pantry</div>':''}</div>${w.own?`<button class="b" style="margin:0" data-a="swdel" data-id="${w.own-1}" aria-label="Remove">✕</button>`:''}</div>`;
+  $('#md').innerHTML=`<div class="card" style="max-width:400px;width:100%;max-height:90%;overflow:auto"><b>Instead of ${esc(p.name)}</b><p class="m" style="margin:2px 0 8px">${esc(plain)}</p>${ls.map(row).join('')||'<p class="m">No swaps in Morsel for this one yet. Ask Claude, or add your own below.</p>'}<div style="display:flex;gap:8px;align-items:center;border-top:1px solid var(--bd);padding-top:10px"><input id="swn" placeholder="Add your own swap" autocomplete="off" style="flex:1;min-width:0;margin:0"><button class="b" style="margin:0" data-a="swadd">Add</button></div><a class="b swc" data-a="swask" data-t="${esc(ask)}" href="https://claude.ai/new?q=${encodeURIComponent(ask)}" target="_blank" rel="noopener">Ask Claude</a><button class="b" style="display:block;width:100%;margin:6px 0 0" data-a="tx">Close</button><p class="m" style="font-size:12px;margin:8px 0 0">Swaps are a guide. For an allergy, check the labels yourself.</p></div>`;
+  $('#md').style.display='flex'}
+function swSave(fn){const p=swLine(swL),k=swId(p,swFind(p)),o=(S2.swaps||{})[k],v={n:p.name,s:fn(((o&&o.s)||[]).slice())};
+  S2.swaps=Object.assign({},S2.swaps,{[k]:v});const d=db.doc('settings/swaps'),up={[k]:v};
+  d.update(up).catch(e=>{if(e&&(e.code==='not-found'||/No document/i.test(e.message||'')))return d.set(up)}).catch(()=>{});openSwap(swL)}
+// ---- Crossing off ingredients while cooking: kept on this phone, and forgotten after 12 hours ----
+let USED=(()=>{try{const o=JSON.parse(localStorage.getItem('rbused')||'{}');Object.keys(o).forEach(k=>{if(!(Date.now()-o[k].t<432e5))delete o[k]});return o}catch(e){return{}}})();
+function usedSave(){try{localStorage.setItem('rbused',JSON.stringify(USED))}catch(e){}}
+const usedOf=id=>{const u=USED[id];if(u&&Date.now()-u.t>=432e5){delete USED[id];return[]}return u?u.l:[]};
+function ingV(r){
+  const u=usedOf(vw);
+  return String(r.ing||'').split('\n').map((l,i)=>{if(!l.trim())return '<div style="height:.7em"></div>';if(/:\s*$/.test(l))return `<div><b>${lk(esc(l))}</b></div>`;
+    const t=mult===1?l:scaled(l.trim(),mult),k=i+'|'+l.trim();
+    return `<div class="igl${u.includes(k)?' used':''}" data-a="igx" data-k="${esc(k)}" data-l="${esc(t.trim())}"><span>${lk(esc(t))}</span></div>`}).join('')}
 function heads(s){return String(s||'').split('\n').map(l=>/:\s*$/.test(l)?'<b>'+esc(l)+'</b>':esc(l)).join('\n')}
 function fr(v){
   if(Math.abs(v-Math.round(v))<0.02)return String(Math.round(v));
@@ -1595,7 +1874,7 @@ function detail(){
   const r=Object.assign({},RC[vw],{wk:Object.values(PL).some(p=>p.rid===vw)});
   return `<div class="rtop rtb"><button class="b" data-a="back">← Back</button><button class="b" data-a="edit" data-id="${vw}">Edit</button><button class="b ${r.wk?'p':''}" data-a="wk" data-id="${vw}">Log meal</button><button class="b ib" style="width:40px;height:35px;padding:0;vertical-align:top" data-a="cook" data-id="${vw}" title="Cooked it" aria-label="Cooked it: take the ingredients off the pantry">${ic('<path d="M4 11h16v4.5A4.5 4.5 0 0 1 15.5 20h-7A4.5 4.5 0 0 1 4 15.5z"/><path d="M2 11h2M20 11h2"/><path d="M9 3.5c-1 1.2 1 2.3 0 3.5M15 3.5c-1 1.2 1 2.3 0 3.5M12 3c-1 1.2 1 2.3 0 3.5"/>')}</button><button class="b p ib" style="width:40px;height:35px;padding:0;vertical-align:top" data-a="toshop" data-id="${vw}" title="Add to shopping list" aria-label="Add to shopping list">${ic('<circle cx="9" cy="20" r="1.4"/><circle cx="17" cy="20" r="1.4"/><path d="M2 4h3l2.4 11h10.4l1.4-6"/><path d="M16 2.5v6M13 5.5h6"/>')}</button><button class="b ib" style="width:40px;height:35px;padding:0;vertical-align:top" data-a="rshare" data-id="${vw}" title="Share recipe" aria-label="Share recipe as a text file">${ic('<path d="M12 15V3M8 6.5L12 3l4 3.5"/><path d="M8 10H6a1.5 1.5 0 0 0-1.5 1.5v8A1.5 1.5 0 0 0 6 21h12a1.5 1.5 0 0 0 1.5-1.5v-8A1.5 1.5 0 0 0 18 10h-2"/>')}</button></div>
   <div class="rhd"><div style="flex:1;min-width:0"><h2 style="margin:14px 0 2px">${esc(r.title)}</h2><div class="m">Serves ${esc(Math.round((+r.servings||1)*mult*100)/100)}${mult!==1?' (×'+(+mult.toFixed(2))+')':''}${r.srv?' · 1 serving is '+esc(r.srv):''}${r.cooked?' · Cooked '+esc(cookedWhen(r.cooked)):''}</div></div><div class="rsc">${[[0.125,'⅛×'],[0.25,'¼×'],[1/3,'⅓×'],[0.5,'½×'],[1,'1×'],[2,'2×']].map(([v,l])=>`<button class="b ${mult===v?'p':''}" data-a="mset" data-id="${v}">${l}</button>`).join('')}</div></div><div class="rtop"><div style="margin:10px 0 0">${[[0.125,'⅛×'],[0.25,'¼×'],[1/3,'⅓×'],[0.5,'½×'],[1,'1×'],[2,'2×']].map(([v,l])=>`<button class="b ${mult===v?'p':''}" data-a="mset" data-id="${v}">${l}</button>`).join('')}<input class="n" type="number" step="any" min="0.1" value="${+mult.toFixed(3)}" data-a="mult" style="width:80px"></div>${r.nut?`<div class="card" style="margin:10px 0 0;padding:6px 12px"><div style="display:flex;align-items:center;margin:0 0 2px"><div class="m" style="font-size:11px;margin:0;line-height:1.2;flex:1">Nutrition per serving${r.nut.g?' · '+rn(r.nut.g)+' g':''}</div><button data-a="ncgo" data-id="${vw}" style="background:none;border:0;padding:0;margin:0;font:inherit;font-size:11px;color:var(--ac);cursor:pointer">Recalculate</button></div><div style="display:flex;gap:8px;text-align:center">${[[rn(r.nut.calories),'kcal'],[rn(r.nut.carbs_g)+' g','Carbs'],[rn(r.nut.fat_g)+' g','Fat'],[rn(r.nut.protein_g)+' g','Protein']].map(([v,l])=>`<div style="flex:1;min-width:0;line-height:1.15"><div style="font-size:14px;font-weight:600">${v}</div><div class="m" style="font-size:11px;margin:0">${l}</div></div>`).join('')}</div></div>`:`<button class="b" style="margin:10px 0 0" data-a="ncgo" data-id="${vw}">Calculate nutrition</button>`}</div>
-  <div class="cols"><div class="card" style="margin-top:12px;font-size:18px"><b style="color:var(--ac)">Ingredients</b><pre>${lk(heads(mult===1?r.ing:(r.ing||'').split('\n').map(l=>l.trim()?scaled(l.trim(),mult):'').join('\n')))}</pre></div>
+  <div class="cols"><div class="card" style="margin-top:12px;font-size:18px"><div style="display:flex;align-items:center;justify-content:space-between"><b style="color:var(--ac)">Ingredients</b><button class="b swb${swM===vw?' p':''}" id="swb" data-a="swmode" aria-pressed="${swM===vw}">${ic('<path d="M7 7h12M15.5 3.5L19 7l-3.5 3.5M17 17H5M8.5 13.5L5 17l3.5 3.5"/>')}<span>Swap</span></button></div><p class="m" id="swh" style="margin:4px 0 0;${swM===vw?'':'display:none'}">Tap an ingredient to see what you can use instead.</p><div id="igs" class="${swM===vw?'swm':''}" style="margin:8px 0 4px">${ingV(r)}</div><button id="igc" data-a="igclr" style="background:none;border:0;padding:0 2px;font:inherit;font-size:13px;color:var(--ac);cursor:pointer;${usedOf(vw).length?'':'display:none'}">Clear crossed out</button></div>
   <div class="card" style="font-size:18px"><b style="color:var(--ac)">Instructions</b><pre>${lk(timeify(r.method))}</pre></div></div>${r.src?`<p class="m" style="margin:6px 2px 0;overflow-wrap:anywhere">Source: ${/^https?:\/\/\S+$/i.test(r.src.trim())?`<a href="${esc(r.src.trim())}" target="_blank" rel="noopener" style="color:var(--ac)">${esc(r.src.trim().replace(/^https?:\/\/(www\.)?/i,''))}</a>`:esc(r.src)}</p>`:''}`;
 }
 function oldlist(){
@@ -1901,7 +2180,7 @@ document.addEventListener('click',async e=>{
     if(i&&i.id==='afn'&&afo){clearTimeout(afT);snapAf();if(afo.lk)Object.assign(afo,{lk:null,kcal:'',c:'',f:'',p:''});Object.assign(afo,{name:'',fid:null,err:''});FL={c:null,st:null};flHits=[];R(true);const n=$('#afn');if(n)n.focus();return}
     if(i){i.value='';i.dispatchEvent(new Event('input',{bubbles:true}));if(document.activeElement!==i)i.focus()}return}
   else if(a==='tab'){tab=id;nc=null;lsOpen=false;rcOpen=false;edit=null;vw=null;pick=null;rch=false;sl=null;sdOpen=false;impm=null;rsd=false;psd=false;pord=null;prm=null;pq='';dview=null;afo=null;moreSec=null;userNav=true;msg=''}
-  else if(a==='open'){vw=id;vwst=[];mult=SC[id]||1}
+  else if(a==='open'){swM=null;vw=id;vwst=[];mult=SC[id]||1}
   else if(a==='mset'){mult=+id;saveSc()}
   else if(a==='eopen'){openEntry(id);return}
   else if(a==='eesv'){
@@ -2139,6 +2418,16 @@ document.addEventListener('click',async e=>{
   else if(a==='lssv'){const nm=$('#lsn').value.trim()||'Saved list',it=$('#lsi').value;if(id)db.doc('lists/'+id).update({name:nm,items:it});else db.collection('lists').add({name:nm,items:it,t:Date.now()});$('#md').style.display='none'}
   else if(a==='lsdel')$('#md').innerHTML=`<div class="card" style="max-width:320px;width:100%"><b>Delete this saved list?</b><p class="m">“${esc((LS[id]||{}).name)}” will be deleted for everyone using this app.</p><button class="b p" style="background:#b91c1c;border-color:#b91c1c" data-a="lsdelgo" data-id="${id}">Delete</button><button class="b" data-a="tx">Cancel</button></div>`;
   else if(a==='lsdelgo'){db.doc('lists/'+id).delete();$('#md').style.display='none'}
+  else if(a==='swmode'){swMode(swM!==vw);return}
+  else if(a==='igx'){if(swM===vw){swMode(false);openSwap(b.dataset.l);return}if(String(window.getSelection&&getSelection()||''))return;
+    const k=b.dataset.k,l=usedOf(vw).slice(),i=l.indexOf(k);if(i<0)l.push(k);else l.splice(i,1);
+    if(l.length)USED[vw]={t:Date.now(),l};else delete USED[vw];usedSave();
+    // changed in place, so nothing scrolls
+    b.classList.toggle('used',i<0);const c=$('#igc');if(c)c.style.display=l.length?'':'none';return}
+  else if(a==='igclr'){delete USED[vw];usedSave();document.querySelectorAll('.igl.used').forEach(x=>x.classList.remove('used'));b.style.display='none';return}
+  else if(a==='swadd'){const v=$('#swn').value.trim();if(v)swSave(s=>s.includes(v)?s:s.concat(v));return}
+  else if(a==='swdel'){swSave(s=>{s.splice(+id,1);return s});return}
+  else if(a==='swask'){try{navigator.clipboard.writeText(b.dataset.t).catch(()=>{})}catch(x){}return}
   else if(a==='rshare'){const r=RC[id];if(!r)return;
     // the mark at the start tells phones the file is UTF-8, so ½ and é read properly
     try{await saveFile((String(r.title||'').replace(/[\\/:*?"<>|\u0000-\u001f]+/g,' ').replace(/\s+/g,' ').trim().slice(0,80)||'Recipe')+'.txt','\ufeff'+recText(id),'text/plain')}
@@ -2159,7 +2448,7 @@ document.addEventListener('click',async e=>{
   else if(a==='tgo'){startT(Math.round((+$('#mm').value||0)*60));$('#md').style.display='none'}
   else if(a==='tadd'){T[+id].end+=60000;tickT()}
   else if(a==='tstop'){T.splice(+id,1);tickT()}
-  else if(a==='back'){vw=vwst.length?vwst.pop():null;mult=vw?(SC[vw]||1):1}
+  else if(a==='back'){swM=null;vw=vwst.length?vwst.pop():null;mult=vw?(SC[vw]||1):1}
   else if(a==='toshop'){pick=id;psv=Math.round((+RC[id].servings||1)*mult*100)/100||1;sel={}}
   else if(a==='pkback')pick=null;
   else if(a==='pkadd'){const r=RC[pick],f=psv/(+r.servings||1),t=toSel();pItems(r).filter((l,i)=>sel[i]!==false).forEach(l=>xAdd(scaled(l,f),t));setList(t);pick=null;vw=null;tab='shop'}
