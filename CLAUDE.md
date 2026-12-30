@@ -20,6 +20,7 @@ Plain HTML, CSS and JavaScript, with Firebase for sign-in (Google) and data (Fir
 
 - Shared by both people: `recipes`, `extras`, `checks`, `pantry`, `hidden`, `lists`, `settings`.
 - Private to each person: `data/users/<uid>` (diary entries, saved foods, meals, targets, preferences), told apart by the field `k`.
+- iPhone widget: `wgSync` saves today's totals to `widget/<code>`, readable without sign-in. The code is in the diary doc `widget`; never commit it. Keep names, foods and recipes out of that record.
 - A new top-level collection is blocked until `firestore.rules` allows it and the owner publishes the rules in the Firebase console. Say so if a change needs this.
 - For new kinds of data, check whether backup and restore (`buildBackup`, `restoreAll`) should include them. Old backups must still restore.
 
