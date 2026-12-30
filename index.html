@@ -710,7 +710,8 @@ function topBar(){
   }
   tpFit();
 }
-function tpFit(){const st=document.documentElement.style,t=$('#tmr'),p=$('#tbar');st.setProperty('--tmh',(t?t.offsetHeight:0)+'px');st.setProperty('--tph',(p?p.offsetHeight:0)+'px')}
+// Heights are rarely whole pixels, so what sticks below tucks in under by 1 to 2px. Rounding up let the list show through a thin gap.
+function tpFit(){const st=document.documentElement.style,h=e=>e?Math.max(0,Math.floor(e.getBoundingClientRect().height)-1)+'px':'0px';st.setProperty('--tmh',h($('#tmr')));st.setProperty('--tph',h($('#tbar')))}
 if(window.ResizeObserver){const o=new ResizeObserver(tpFit);['#tmr','#tbar'].forEach(q=>{const e=$(q);if(e)o.observe(e)})}
 // the x inside a search box; it must come straight after its input
 const SXB='<button type="button" class="sx" data-a="sclr" aria-label="Clear search"><svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>';
