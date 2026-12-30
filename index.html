@@ -121,8 +121,10 @@ a.b.swc{display:block;text-align:center;margin:12px 0 0;padding:9px 12px;border-
 .pickd{border-color:var(--ac)}
 .br{font-size:.78em;color:var(--ac);margin-left:6px;font-weight:500}
 .swr{position:relative;touch-action:pan-y}
-.swr::before{content:'Copy yesterday';display:none;position:absolute;top:0;bottom:0;left:-120px;width:120px;background:#15803d;color:#fff;align-items:center;justify-content:center;font-size:13px;border-radius:12px}
-.swr.on::before{display:flex}
+/* Diary meals: a short swipe right leaves a round copy button to tap, a long one copies yesterday */
+.mcpb{position:absolute;right:calc(100% + 10px);top:50%;width:36px;height:36px;margin-top:-18px;padding:0;border:0;border-radius:18px;background:#15803d;color:#fff;display:flex;align-items:center;justify-content:center;gap:6px;font:inherit;font-size:13px;font-weight:600;overflow:hidden;white-space:nowrap;cursor:pointer}
+.mcpb svg{flex:none;width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.mcpb span{display:none}.mcpb.go span{display:inline}
 .lk{color:var(--ac);text-decoration:underline;cursor:pointer;font-weight:600}
 .lkw{position:relative}
 .lkw textarea{padding-bottom:40px}
@@ -1516,12 +1518,24 @@ function snapAf(){
   const am=g('#afam');if(am!==null)afo.amt=am;
 }
 function startLog(id){afo={meal:defMeal(),mode:'recipe',name:'',kcal:'',c:'',f:'',p:'',q:'',rid:id,port:'1',err:'',busy:false,from:null};dview='add';tab='week';vw=null;impm=null;pick=null;rch=false;sl=null}
-async function copyPrev(meal){
-  const es=dents(addD(ddate,-1),meal);
-  if(!es.length)dmsg='Nothing logged yesterday for '+((M6.find(m=>m[0]===meal)||[])[1]||'that meal').toLowerCase();
-  else{const base=Date.now();es.forEach((e,i)=>db.collection('data/users/'+uid).add(Object.assign({k:'e',date:ddate,meal,t:base+i,name:e.name,brand:e.brand||'',qty:e.qty||'',kcal:e.kcal,c:e.c,f:e.f,p:e.p},e.rid?{rid:e.rid}:{})));dmsg='Copied '+es.length+' from yesterday'}
+// copy a meal from any day into a meal on the day shown
+function copyMeal(date,from,to){
+  const es=dents(date,from),nm=k=>(M6.find(m=>m[0]===k)||[])[1]||'that meal',yd=date===addD(ddate,-1),day=yd?'yesterday':pdate(date).toLocaleDateString(undefined,{weekday:'short',day:'numeric',month:'short'});
+  if(!es.length)dmsg='Nothing logged '+(yd?'':'on ')+day+' for '+nm(from).toLowerCase();
+  else{const base=Date.now();es.forEach((e,i)=>db.collection('data/users/'+uid).add(Object.assign({k:'e',date:ddate,meal:to,t:base+i,name:e.name,brand:e.brand||'',qty:e.qty||'',kcal:e.kcal,c:e.c,f:e.f,p:e.p},e.rid?{rid:e.rid}:{})));dmsg='Copied '+es.length+' from '+(from===to?'':nm(from).toLowerCase()+' ')+day}
   R(true);setTimeout(()=>{dmsg='';R()},2500);
 }
+const copyPrev=meal=>copyMeal(addD(ddate,-1),meal,meal);
+let cpTo=null;
+function cpList(){
+  const d=$('#cpd').value,es=d?dents(d,$('#cpm').value):[],b=$('#cpb');
+  $('#cpl').innerHTML=es.length?es.map(e=>`<div style="display:flex;gap:10px;padding:5px 0"><span style="flex:1;min-width:0">${esc(e.name)}${e.qty?` <span class="m">· ${esc(e.qty)}</span>`:''}</span><span class="m" style="flex:none;white-space:nowrap">${rn(e.kcal)} kcal</span></div>`).join(''):`<p class="m" style="margin:5px 0">${d?'Nothing logged for that meal on that day.':'Choose a day.'}</p>`;
+  b.disabled=!es.length;b.style.opacity=es.length?'':'.5';b.textContent=es.length?'Copy '+es.length+(es.length===1?' food':' foods'):'Copy'}
+function openCopy(meal){
+  cpTo=meal;const st='width:100%;box-sizing:border-box;margin:4px 0 10px;min-height:44px';
+  $('#md').innerHTML=`<div class="card" style="max-width:360px;width:100%;max-height:90%;overflow:auto"><b>Copy to ${esc((M6.find(m=>m[0]===meal)||[])[1]||'')}</b><p class="m" style="margin:2px 0 10px">${esc(dlabel(ddate))}</p><div class="m">Copy from</div><input type="date" id="cpd" value="${addD(ddate,-1)}" aria-label="Day to copy from" style="${st};-webkit-appearance:none;appearance:none"><div class="m">Meal</div><select id="cpm" aria-label="Meal to copy from" style="${st}">${M6.map(([k,l])=>`<option value="${k}"${k===meal?' selected':''}>${l}</option>`).join('')}</select><div id="cpl" style="border-top:1px solid var(--bd);padding:6px 0 10px"></div><button class="b p" id="cpb" data-a="cpgo">Copy</button><button class="b" data-a="tx">Cancel</button></div>`;
+  $('#md').style.display='flex';cpList()}
+['input','change'].forEach(n=>document.addEventListener(n,e=>{if(e.target.id==='cpd'||e.target.id==='cpm')cpList()}));
 function dayV(){return dayVn()}
 function addV(){return addVn()}
 let draft=null;
@@ -2165,7 +2179,7 @@ async function paprika(buf){
 }
 
 document.addEventListener('click',async e=>{
-  if(Date.now()-swT<500&&!e.target.closest('.sdl'))return;
+  if(Date.now()-swT<500&&!e.target.closest('.sdl,.mcpb'))return;
   if((sdOpen||rsd||psd)&&!e.target.closest('.sd,[data-a="xadd"],[data-a="rmenu"],[data-a="padd"]')){sdOpen=false;rsd=false;psd=false;R(true)}
   // the open list or category menu lies over the page: a tap beside it only closes it
   if(tab==='shop'&&!e.target.closest('#tbar')){const sb=document.querySelector('#tbar .shs');if(sb&&sb.innerHTML){shHide();if(e.target.closest('#v'))return}}
@@ -2531,6 +2545,8 @@ document.addEventListener('click',async e=>{
   else if(a==='ckyes'){$('#md').style.display='none';cookIt(id,1,false);return}
   else if(a==='xadd'){const i=$('#xa'),v=i.value.trim();if(v){xAdd(v);shLog([v]);i.value='';shHide();i.focus()}else sdOpen=!sdOpen}
   else if(a==='shadd'){const i=$('#xa'),v=shPre(i.value)+b.dataset.n;xAdd(v);shLog([v]);i.value='';shHide();i.focus()}
+  else if(a==='cpopen'){srShut(srO);openCopy(id);return}
+  else if(a==='cpgo'){const d=$('#cpd').value,m=$('#cpm').value;if(!d||!dents(d,m).length)return;$('#md').style.display='none';copyMeal(d,m,cpTo);return}
   else if(a==='rswd'){swShut(swO);askDel(id)}
   else if(a==='pswd'){swO=null;pantryDel(id)}
   else if(a==='xdel'){$('#md').style.display='none';swO=null;rmU(id)}
@@ -2728,19 +2744,29 @@ document.addEventListener('paste',e=>{
   shrink(f).then(d=>{fimg=d;ferr='';R(true)},()=>{ferr='Couldn\u2019t read that image.';R(true)});
 });
 document.addEventListener('click',e=>{if(e.target.id==='md'&&!e.target.querySelector('#lsn,#sln,#fnm,#msn,#eam'))e.target.style.display='none'});
-let sr=null;
-document.addEventListener('touchstart',e=>{const el=e.target.closest('[data-swr]');if(!el||e.touches.length!==1){sr=null;return}sr={el,x:e.touches[0].clientX,y:e.touches[0].clientY,h:false,dx:0}},{passive:true});
+// Diary meals, swiped right. srO is the meal left open on its round copy button.
+let sr=null,srO=null;
+function srBtn(el){let b=el.querySelector('.mcpb');if(!b){b=document.createElement('button');b.className='mcpb';b.dataset.a='cpopen';b.dataset.id=el.dataset.id;b.setAttribute('aria-label','Copy from another day or meal');b.innerHTML=ic('<rect x="8" y="8" width="12" height="12" rx="2.5"/><path d="M16 8V6.5A2.5 2.5 0 0 0 13.5 4h-7A2.5 2.5 0 0 0 4 6.5v7A2.5 2.5 0 0 0 6.5 16H8"/>')+'<span>Copy yesterday</span>';el.appendChild(b)}return b}
+function srDraw(el,dx,ms){
+  const b=srBtn(el),w=Math.max(36,dx-10),k=Math.min(1,dx/SWR);
+  el.style.transition=ms?`transform ${ms}ms ease-out`:'none';b.style.transition=ms?`width ${ms}ms ease-out,transform ${ms}ms,opacity ${ms}ms`:'none';
+  el.style.transform=dx?'translateX('+dx+'px)':'';b.style.width=w+'px';b.style.opacity=k;b.style.transform='scale('+(.4+.6*k)+')';
+  b.classList.toggle('go',dx>=swFull(el))}
+function srShut(el){if(!el)return;if(srO===el)srO=null;srDraw(el,0,200);setTimeout(()=>{if(srO===el||(sr&&sr.el===el))return;const b=el.querySelector('.mcpb');if(b)b.remove();el.style.transition=''},220)}
+// touching anywhere else closes the open meal; on the page itself that touch does nothing more
+document.addEventListener('touchstart',e=>{if(!srO)return;if(!srO.isConnected){srO=null;return}if(srO.contains(e.target))return;srShut(srO);if(e.target.closest('#v'))swT=Date.now()+300},{passive:true});
+document.addEventListener('click',e=>{if(srO&&srO.isConnected&&srO.contains(e.target)&&!e.target.closest('.mcpb')&&Date.now()-swT>=500){swT=Date.now();srShut(srO)}},true);
+document.addEventListener('touchstart',e=>{const el=e.target.closest('[data-swr]');if(!el||e.touches.length!==1){sr=null;return}sr={el,x:e.touches[0].clientX,y:e.touches[0].clientY,h:false,dx:0,o:srO===el}},{passive:true});
 document.addEventListener('touchmove',e=>{
   if(!sr)return;const t=e.touches[0],dx=t.clientX-sr.x,dy=t.clientY-sr.y;
-  if(!sr.h){if(Math.abs(dy)>12&&Math.abs(dy)>Math.abs(dx)){sr=null;return}if(dx>12&&Math.abs(dx)>Math.abs(dy)){sr.h=true;sr.el.classList.add('on');sr.el.style.transition='none'}else return}
-  sr.dx=Math.max(0,Math.min(130,dx));sr.el.style.transform='translateX('+sr.dx+'px)';
+  if(!sr.h){if(Math.abs(dy)>12&&Math.abs(dy)>Math.abs(dx)){sr=null;return}if((dx>12||sr.o&&dx<-12)&&Math.abs(dx)>Math.abs(dy)){sr.h=true;sr.x=t.clientX-(sr.o?SWR:0)}return}
+  sr.dx=Math.max(0,Math.min(sr.el.offsetWidth,dx));srDraw(sr.el,sr.dx,0);
 },{passive:true});
 function srEnd(act){
-  if(!sr)return;const s=sr;sr=null;if(!s.h)return;swT=Date.now();
-  s.el.style.transition='transform .2s';s.el.style.transform='';
-  setTimeout(()=>{s.el.classList.remove('on');s.el.style.transition=''},220);
-  if(act&&s.dx>90)copyPrev(s.el.dataset.id);
-}
+  if(!sr)return;const s=sr,el=s.el;sr=null;if(!s.h)return;swT=Date.now();if(!el.isConnected)return; // redrawn mid-swipe
+  if(act&&s.dx>=swFull(el)){srShut(el);setTimeout(()=>copyPrev(el.dataset.id),200)}
+  else if(act&&s.dx>SWR/2){srO=el;srDraw(el,SWR,180)}
+  else srShut(el)}
 document.addEventListener('touchend',()=>srEnd(true));
 document.addEventListener('touchcancel',()=>srEnd(false));
 let lp=null,lpF=false;
