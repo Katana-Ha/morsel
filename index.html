@@ -219,6 +219,8 @@ label.t input{width:22px;height:22px;margin:0}
 <div id="md"></div><div id="rot"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="2" width="10" height="20" rx="2"/><path d="M11 18h2"/></svg><b style="color:var(--fg)">Turn your phone upright</b><span>Recipes can be read sideways: open one and turn the phone.</span></div><div id="scn"><video id="scv" playsinline muted autoplay></video><div class="scg"></div><div class="scp"><div id="scm" class="m">Point the camera at the barcode.</div><div style="display:flex;gap:8px;align-items:center"><input id="scnum" type="text" inputmode="numeric" placeholder="Or type the barcode number" style="flex:1;min-width:0;margin:0"><button class="b" style="margin:0" data-a="bcnum">Find</button></div><button class="b" style="margin:8px 0 0;width:100%" data-a="bcx">Cancel</button></div></div><div id="stb"></div>
 <script>
 const U={g:'g',kg:'kg',ml:'ml',l:'l',tsp:'tsp',tbsp:'tbsp',cup:'cup',cups:'cup',oz:'oz',lb:'lb',lbs:'lb',can:'can',cans:'can',clove:'clove',cloves:'clove'};
+// spelled-out units, so "200 grams flour" reads the same as "200 g flour"
+Object.entries({g:'gram grams gramme grammes gm gms gr',kg:'kgs kilo kilos kilogram kilograms kilogramme kilogrammes',ml:'mls millilitre millilitres milliliter milliliters',l:'litre litres liter liters ltr ltrs',tsp:'tsps teaspoon teaspoons',tbsp:'tbsps tbs tablespoon tablespoons',oz:'ounce ounces',lb:'pound pounds'}).forEach(([k,v])=>v.split(' ').forEach(w=>U[w]=k));
 let db=null,dl=null,ready=false,err='',tab=(()=>{try{const v=localStorage.getItem('rbstart');return /^(recipes|shop|week|pantry|imp)$/.test(v)?v:'recipes'}catch(e){return 'recipes'}})(),edit=null,q='',msg='',bad='',vw=null;
 const RC={},C={},P={},X={},PL={},H={},LS={};
 const $=s=>document.querySelector(s);
@@ -235,7 +237,7 @@ function local(){try{return JSON.parse(localStorage.getItem('rb')||'{}').recipes
 function qty(s){s=s.replace(/½/g,' 1/2').replace(/¼/g,' 1/4').replace(/¾/g,' 3/4').trim();return s.split(/\s+/).reduce((a,p)=>a+(p.includes('/')?p.split('/')[0]/p.split('/')[1]:parseFloat(p)||0),0)}
 function parseIng(l){
   l=l.trim().replace(/^[-•*]\s*/,'');
-  const m=l.match(/^((?:\d+\s+)?\d+\/\d+|\d+(?:\.\d+)?|[½¼¾])\s*(.*)$/);
+  const m=l.match(/^((?:\d+\s+)?\d+\/\d+|\d+\s*[½¼¾]|\d+(?:\.\d+)?|[½¼¾])\s*(.*)$/);
   if(!m)return{q:null,u:'',n:l};
   let rest=m[2],u='';const w=rest.match(/^([a-zA-Z]+)\.?\s+(.*)$/)||rest.match(/^([a-zA-Z]+)$/);
   if(w&&U[w[1].toLowerCase()]){u=U[w[1].toLowerCase()];rest=w[2]||''}
