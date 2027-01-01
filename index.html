@@ -221,7 +221,9 @@ label.t input{width:22px;height:22px;margin:0}
 const U={g:'g',kg:'kg',ml:'ml',l:'l',tsp:'tsp',tbsp:'tbsp',cup:'cup',cups:'cup',oz:'oz',lb:'lb',lbs:'lb',can:'can',cans:'can',clove:'clove',cloves:'clove'};
 // spelled-out units, so "200 grams flour" reads the same as "200 g flour"
 Object.entries({g:'gram grams gramme grammes gm gms gr',kg:'kgs kilo kilos kilogram kilograms kilogramme kilogrammes',ml:'mls millilitre millilitres milliliter milliliters',l:'litre litres liter liters ltr ltrs',tsp:'tsps teaspoon teaspoons',tbsp:'tbsps tbs tablespoon tablespoons',oz:'ounce ounces',lb:'pound pounds'}).forEach(([k,v])=>v.split(' ').forEach(w=>U[w]=k));
-let db=null,dl=null,ready=false,err='',tab=(()=>{try{const v=localStorage.getItem('rbstart');return /^(recipes|shop|week|pantry|imp)$/.test(v)?v:'recipes'}catch(e){return 'recipes'}})(),edit=null,q='',msg='',bad='',vw=null;
+// The iPhone widget opens Morsel at #diary. The mark is taken off, so a later reload opens the usual tab
+const toDiary=location.hash==='#diary',offDiary=()=>history.replaceState(null,'',location.pathname+location.search);if(toDiary)offDiary();
+let db=null,dl=null,ready=false,err='',tab=(()=>{if(toDiary)return 'week';try{const v=localStorage.getItem('rbstart');return /^(recipes|shop|week|pantry|imp)$/.test(v)?v:'recipes'}catch(e){return 'recipes'}})(),edit=null,q='',msg='',bad='',vw=null;
 const RC={},C={},P={},X={},PL={},H={},LS={};
 const $=s=>document.querySelector(s);
 const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -1439,7 +1441,7 @@ async function restoreAll(o){
   const parts=Object.entries(n).map(([k,v])=>v+' '+k);
   return 'Restored '+(parts.length?parts.join(', '):'nothing new')+'.'+note;
 }
-let userNav=false,startDone=false;
+let userNav=toDiary,startDone=false;
 let entO=null;
 function openEntry(id){
   const e=DI[id];if(!e||e.k!=='e')return;
@@ -2916,6 +2918,7 @@ function snapDb(){
     setTimeout(foodWarm,2500);
   });
 })();
+addEventListener('hashchange',()=>{if(location.hash!=='#diary')return;offDiary();const b=document.querySelector('[data-a="tab"][data-id="week"]');if(b)b.click()});
 // ---- Keep the app's files on the device (sw.js). Not on localhost unless ?sw, so testing always gets the latest code.
 if('serviceWorker' in navigator&&(location.protocol==='https:'||/[?&]sw\b/.test(location.search))){
   addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
