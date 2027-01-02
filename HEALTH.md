@@ -72,5 +72,8 @@ Add a **Quick Look** action after step 12 and run the shortcut:
 
 - **It shows `k`, `date` and `n`**: it worked. Check that `date` is today and looks like `2027-01-31`, then close and reopen Morsel.
 - **INVALID_ARGUMENT** or **Invalid JSON payload**: check the text in step 11, including the curly quotes. They must be straight quotes: `"` not `“`.
-- **UNAUTHENTICATED**: check that there's a space after `Bearer` and that **Token** comes from `id_token`.
-- **PERMISSION_DENIED**: **Uid** is wrong. It must come from `user_id` in **Auth**.
+- **PERMISSION_DENIED**: Morsel's database doesn't know it's you, or thinks you're someone else. Check these in step 12:
+  - There is a header with the key `Authorization`, and its value is `Bearer `, a space, then the **Token** variable. An empty **Token** gives this error too, so check that step 4 gets `id_token` from **Auth**.
+  - The web address has the **Uid** variable between `/users/` and `/steps-`, with no space on either side of it. Check that step 5 gets `user_id` from **Auth**, not from Token.
+- **UNAUTHENTICATED**: the header is there but its value is wrong. Check that there's a space after `Bearer` and that **Token** comes from `id_token`.
+- **lacks a collection id**: **Uid** is empty. Check step 5.
