@@ -26,7 +26,8 @@ In Shortcuts, tap **+** and name the shortcut **Morsel steps**. Add these action
 6. **Find Health Samples**
    - Type is **Steps**.
    - Add a filter: **Start Date** **is today**.
-   - Group By: **Day**. Don't skip this: without it, steps counted by both your iPhone and your Apple Watch can be added twice.
+   - Add another filter: **Source** **is** your Apple Watch, or your iPhone if you don't wear a watch. Don't skip this: without it, steps counted by both are added together and the total is too high.
+   - Group By: **Day**.
 7. **Calculate Statistics**: the **Sum** of **Health Samples**.
 8. **Set Variable**: name it `Steps`.
 9. **Format Date**
@@ -64,6 +65,7 @@ You can also say "Siri, Morsel steps" to send them straight away.
 ## Limits
 
 - Morsel shows your steps as of the last time the shortcut ran. Steps taken after the last run of the day aren't added later.
+- The Health app combines your iPhone and Apple Watch without counting steps twice. The shortcut counts one of them, so its total can be a little lower, for example if you walk with your phone while the watch is charging.
 - If the shortcut stops working, copy a new access code in Morsel and paste it over the old one.
 
 ## If no steps show in Morsel
